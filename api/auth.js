@@ -1,27 +1,24 @@
-export default function handler(req, res) {
-  // Only allow POST
+import crypto from 'crypto';
+import { makeToken } from './_token.js';
+
+function same(a, b) {
+  const x = Buffer.from(String(a || ''));
+  const y = Buffer.from(String(b || ''));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
-
-  const { password } = req.body;
+  const { password } = req.body || {};
   const correct = process.env.ADMIN_PASSWORD;
-
   if (!correct) {
     return res.status(500).json({ error: 'Server misconfigured' });
   }
-
-  if (password !== correct) {
-    // Delay response slightly to slow brute force attempts
-    return setTimeout(() => {
-      res.status(401).json({ success: false });
-    }, 500);
+  if (!same(password, correct)) {
+    await new Promise(r => setTimeout(r, 1000)); // slows down password guessing
+    return res.status(401).json({ success: false });
   }
-
-  // Generate a simple session token — timestamp + secret hash
-  const token = Buffer.from(
-    `jb-${Date.now()}-${correct}-${process.env.TOKEN_SALT || 'jesusbarnsalt'}`
-  ).toString('base64');
-
-  return res.status(200).json({ success: true, token });
+  return res.status(200).json({ success: true, token: makeToken() });
 }

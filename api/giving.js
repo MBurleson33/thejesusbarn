@@ -1,9 +1,12 @@
 import Stripe from 'stripe';
+import { checkToken, tokenFrom } from './_token.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+  // Donor names, emails and amounts — admin only.
+  if (!checkToken(tokenFrom(req))) return res.status(401).json({ error: 'Not signed in' });
 
   try {
     const payments = await stripe.paymentIntents.list({ limit: 100 });
@@ -28,6 +31,6 @@ export default async function handler(req, res) {
     res.status(200).json({ donations, barnTotal, needTotal, barnCount, needCount });
   } catch(err) {
     console.error('Stripe list error:', err);
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not load donations' });
   }
 }
