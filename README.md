@@ -18,7 +18,8 @@ This repository contains the full website for The Jesus Barn LLC.
 - **Homepage** — Hero, before/after barn slider, video section, community wall, get involved form, REAP Fund section, contact
 - **Give Page** (`/give`) — Stripe payment integration with one-time and monthly giving, Apple Pay support, cover-the-fee checkbox
 - **REAP Fund Page** (`/needs`) — Community needs nomination form, public needs wall, The REAP Fund giving section
-- **Admin Panel** — Password-protected panel with tabs for Funding, Giving, Needs Wall, Signups, Community Wall, and Announcement
+- **Admin Panel** — Password-protected panel with tabs for Giving, Volunteers, Community Wall, Needs Wall, and Announcement (type `jbadmin`)
+- **Inventory** (`inventory.thejesusbarn.org`, also `/inventory`) — team-password list of what the Barn owns and when each item was used; paste a list to add many at once
 - **Community Wall** — Approved posts with fullscreen carousel
 - **Announcement Banner** — Dismissable top banner driven by Google Sheets
 
@@ -51,7 +52,12 @@ This repository contains the full website for The Jesus Barn LLC.
 │   ├── auth.js             # Admin authentication
 │   ├── verify.js           # Token verification
 │   ├── donate.js           # Stripe payment intent creation
-│   └── giving.js           # Stripe giving history for admin
+│   ├── giving.js           # Stripe giving history for admin
+│   ├── volunteers.js       # Volunteer signups for admin (via Apps Script)
+│   ├── inventory.js        # Inventory reads/writes (via Apps Script)
+│   └── inventory-auth.js   # Inventory team-password login
+├── inventory/              # Inventory page (inventory.thejesusbarn.org)
+├── apps-script/            # Inventory + volunteers code for the Apps Script project
 ├── images/                 # Logo, barn photos, OG image
 ├── 404.html                # Custom not found page
 ├── privacy-policy.html     # Privacy policy
@@ -70,7 +76,9 @@ This repository contains the full website for The Jesus Barn LLC.
 | `STRIPE_SECRET_KEY` | Stripe secret key for payment processing |
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
 | `ADMIN_PASSWORD` | Admin panel password |
-| `TOKEN_SALT` | Salt for admin session tokens |
+| `TOKEN_SALT` | Salt for admin and inventory session tokens |
+| `INVENTORY_PASSWORD` | Team password for the inventory page |
+| `INVENTORY_KEY` | Shared secret between the site's server and Apps Script (also set as a Script Property) |
 
 ---
 

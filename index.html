@@ -317,6 +317,13 @@ footer { background: #141414; padding: 64px 48px 32px; border-top: 1px solid rgb
 .jb-filter-wrap { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
 .jb-filter-btn { font-family: 'Lato', sans-serif; font-size: 0.6rem; letter-spacing: 1px; padding: 6px 14px; border: 1px solid var(--light-grey); background: var(--white); color: var(--dark-grey); cursor: pointer; transition: all 0.2s; border-radius: 2px; }
 .jb-filter-btn.active { background: var(--near-black); color: var(--white); border-color: var(--near-black); }
+.jb-vol-search { width: 100%; padding: 10px 14px; background: var(--off-white); border: 1px solid var(--light-grey); border-radius: 2px; font-family: 'Lato', sans-serif; font-size: 0.88rem; outline: none; margin-bottom: 14px; }
+.jb-vol-count { font-family: 'Lato', sans-serif; font-size: 0.68rem; color: var(--mid-grey); margin-bottom: 10px; }
+.jb-vol-areas { display: flex; flex-direction: column; gap: 3px; margin: 6px 0 2px; }
+.jb-vol-area { font-family: 'Lato', sans-serif; font-size: 0.74rem; color: var(--dark-grey); line-height: 1.5; }
+.jb-wall-item-msg a { color: inherit; }
+.jb-vol-legacy { margin-top: 28px; }
+.jb-vol-legacy summary { font-family: 'Lato', sans-serif; font-size: 0.72rem; color: var(--mid-grey); cursor: pointer; margin-bottom: 12px; }
 .jb-empty-state { font-family: 'Playfair Display', serif; font-style: italic; color: var(--mid-grey); padding: 24px 0; }
 
 /* ── MOBILE ── */
@@ -559,7 +566,7 @@ footer { background: #141414; padding: 64px 48px 32px; border-top: 1px solid rgb
   </div>
   <div class="jb-admin-tabs">
     <button class="jb-admin-tab active" onclick="jbSwitchTab('giving',this)">Giving</button>
-    <button class="jb-admin-tab" onclick="jbSwitchTab('signups',this)">Signups</button>
+    <button class="jb-admin-tab" onclick="jbSwitchTab('volunteers',this)">Volunteers</button>
     <button class="jb-admin-tab" onclick="jbSwitchTab('wall',this)">Community Wall</button>
     <button class="jb-admin-tab" onclick="jbSwitchTab('needswall',this)">Needs Wall</button>
     <button class="jb-admin-tab" onclick="jbSwitchTab('announcement',this)">Announcement</button>
@@ -579,7 +586,12 @@ footer { background: #141414; padding: 64px 48px 32px; border-top: 1px solid rgb
     <div id="jbGivingItems"></div>
     <div class="jb-status" id="jbGivingStatus"></div>
   </div>
-  <div class="jb-admin-pane" id="jbPane-signups"><span class="jb-section-label">Volunteer Signups</span><div id="jbSignupItems"></div></div>
+  <div class="jb-admin-pane" id="jbPane-volunteers">
+    <span class="jb-section-label">Volunteers</span>
+    <input type="search" class="jb-vol-search" id="jbVolSearch" placeholder="Search name, area, city…" oninput="jbRenderVolunteers()">
+    <div id="jbVolItems"></div>
+    <div id="jbVolLegacy"></div>
+  </div>
   <div class="jb-admin-pane" id="jbPane-wall">
     <span class="jb-section-label">Community Wall Posts</span>
     <div class="jb-filter-wrap">
@@ -619,7 +631,6 @@ footer { background: #141414; padding: 64px 48px 32px; border-top: 1px solid rgb
 const JB = {
   SCRIPT_URL       : 'https://script.google.com/macros/s/AKfycbycmcGiPFA0Pfj0w1G8QVWeR_UpOmu2DNhpY8TXMQigL8-HJPHjDi7E0mdRVw4FXoMusQ/exec',
   WALL_URL         : 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQFmaX_W16oQbNcqNjjTxjGCT-sCRO-g-BlRgxtS4TOrfkoybpt0Xi7fxrMQTAl5uXvdEHfU3gHqn3S/pub?gid=79572446&single=true&output=csv',
-  SIGNUPS_URL      : 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQFmaX_W16oQbNcqNjjTxjGCT-sCRO-g-BlRgxtS4TOrfkoybpt0Xi7fxrMQTAl5uXvdEHfU3gHqn3S/pub?gid=1464935464&single=true&output=csv',
   ANNOUNCEMENT_URL : 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQFmaX_W16oQbNcqNjjTxjGCT-sCRO-g-BlRgxtS4TOrfkoybpt0Xi7fxrMQTAl5uXvdEHfU3gHqn3S/pub?gid=124696312&single=true&output=csv',
   SECRET           : 'jbadmin'
 };
@@ -711,7 +722,7 @@ function jbSwitchTab(tab,btn){
   document.querySelectorAll('.jb-admin-pane').forEach(p=>p.classList.remove('active'));
   btn.classList.add('active');document.getElementById('jbPane-'+tab).classList.add('active');
   if(tab==='giving')loadGivingAdmin();
-  if(tab==='signups')loadSignups();
+  if(tab==='volunteers')loadVolunteers();
   if(tab==='wall')loadWallAdmin();
   if(tab==='needswall')loadNeedsWallAdmin();
   if(tab==='announcement')loadAnnouncement().then(jbPopulateAnnouncementPane);
@@ -723,7 +734,42 @@ async function loadGivingAdmin(){
 }
 function jbFilterGiving(f,btn){jbGivingFilter=f;document.querySelectorAll('#jbPane-giving .jb-filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');jbRenderGivingAdmin();}
 function jbRenderGivingAdmin(){const c=document.getElementById('jbGivingItems');const f=jbGivingFilter==='all'?jbGivingData:jbGivingData.filter(d=>jbGivingFilter==='blessing'?(d.designation==='blessing'||d.designation==='need'):d.designation==='barn');if(!f.length){c.innerHTML='<p class="jb-empty-state">No donations found.</p>';return;}c.innerHTML=f.map(d=>`<div class="jb-wall-item"><div class="jb-wall-item-name">${d.name} <span class="jb-wall-badge ${d.designation==='blessing'||d.designation==='need'?'pending':'approved'}">${d.designation==='blessing'||d.designation==='need'?'BLESSing':'Barn'}</span>${d.recurring?' <span class="jb-wall-badge" style="background:#e8e8e8;color:#555;">Monthly</span>':''}</div><p class="jb-wall-item-msg" style="font-size:1.1rem;font-weight:700;color:var(--near-black);">$${d.amount.toFixed(2)}</p><p class="jb-wall-item-msg">${d.email} · ${d.date}</p></div>`).join('');}
-async function loadSignups(){const el=document.getElementById('jbSignupItems');el.innerHTML='<p class="jb-empty-state">Loading...</p>';try{const rows=parseCSV(await(await fetch(JB.SIGNUPS_URL+'&t='+Date.now())).text());const data=rows.slice(1).filter(r=>r[0]).map(r=>({name:r[0],email:r[1],phone:r[2],role:r[3],message:r[4],date:r[5]}));if(!data.length){el.innerHTML='<p class="jb-empty-state">No signups yet.</p>';return;}el.innerHTML=data.map(s=>`<div class="jb-wall-item"><div class="jb-wall-item-name">${s.name} <span class="jb-wall-badge approved">${s.role}</span></div><p class="jb-wall-item-msg">${s.email}${s.phone?' · '+s.phone:''}</p>${s.message?`<p class="jb-wall-item-msg">"${s.message}"</p>`:''}</div>`).join('');}catch(e){el.innerHTML='<p class="jb-empty-state">Could not load.</p>';}}
+// ── VOLUNTEERS (admin only, via /api/volunteers — never published) ──
+let jbVols=[],jbVolLegacy=[],jbVolOpen={};
+const jbE=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function loadVolunteers(){
+  const el=document.getElementById('jbVolItems');el.innerHTML='<p class="jb-empty-state">Loading...</p>';document.getElementById('jbVolLegacy').innerHTML='';
+  try{
+    const res=await fetch('/api/volunteers',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+jbToken}});
+    const data=await res.json().catch(()=>({error:'Could not load.'}));
+    if(res.status===401)throw new Error('Your admin session expired. Close this panel and log in again.');
+    if(!res.ok||data.error)throw new Error(data.error||'Could not load.');
+    jbVols=data.volunteers||[];jbVolLegacy=data.legacy||[];jbRenderVolunteers();
+  }catch(e){el.innerHTML='<p class="jb-empty-state">'+jbE(e.message)+'</p>';}
+}
+function jbVolAreas(raw){
+  const g={};String(raw||'').split(';').forEach(x=>{const i=x.indexOf(':');if(i<0)return;const c=x.slice(0,i).trim(),r=x.slice(i+1).trim();(g[c]=g[c]||[]).push(r);});
+  return Object.entries(g).map(([c,rs])=>`<span class="jb-vol-area"><b>${jbE(c)}:</b> ${rs.map(jbE).join(', ')}</span>`).join('');
+}
+function jbRenderVolunteers(){
+  const el=document.getElementById('jbVolItems'),q=(document.getElementById('jbVolSearch').value||'').trim().toLowerCase();
+  const list=jbVols.map((v,i)=>({v,i})).filter(({v})=>!q||Object.values(v).join(' ').toLowerCase().includes(q));
+  if(!jbVols.length)el.innerHTML='<p class="jb-empty-state">No volunteer signups yet.</p>';
+  else if(!list.length)el.innerHTML='<p class="jb-empty-state">No volunteers match.</p>';
+  else el.innerHTML=`<p class="jb-vol-count">${list.length} of ${jbVols.length} volunteer${jbVols.length!==1?'s':''}</p>`+list.map(({v,i})=>{
+    const open=jbVolOpen[i],place=[v.city,v.zip].filter(Boolean).join(' ');
+    const more=[['Address',[v.address,v.city,v.zip].filter(Boolean).join(', ')],['Their Jesus story',v.story],['Church',v.church],['Favorite scripture',v.scripture],['Why they want to serve',v.why],['Ideas',v.ideas],['Concerns',v.concerns],['Prayer request',v.prayer],['Other',v.other]].filter(x=>x[1]);
+    return `<div class="jb-wall-item">
+      <div class="jb-wall-item-name">${jbE(v.name||'—')}${v.date?` <span class="jb-wall-badge approved">${jbE(v.date)}</span>`:''}</div>
+      <p class="jb-wall-item-msg">${v.phone?`<a href="tel:${jbE(v.phone)}">${jbE(v.phone)}</a>`:''}${v.phone&&v.email?' · ':''}${v.email?`<a href="mailto:${jbE(v.email)}">${jbE(v.email)}</a>`:''}${place?' · '+jbE(place):''}</p>
+      ${(v.contactPref||v.bestTime)?`<p class="jb-wall-item-msg">Prefers ${jbE(v.contactPref||'any contact')}${v.bestTime?' · Best time: '+jbE(v.bestTime):''}</p>`:''}
+      ${v.serveAreas?`<div class="jb-vol-areas">${jbVolAreas(v.serveAreas)}</div>`:''}
+      ${more.length?`<div class="jb-wall-actions"><button class="jb-filter-btn" onclick="jbVolOpen[${i}]=!jbVolOpen[${i}];jbRenderVolunteers()">${open?'Hide details':'More details'}</button></div>`:''}
+      ${open?more.map(([k,val])=>`<p class="jb-wall-item-msg"><strong>${k}:</strong> ${jbE(val)}</p>`).join(''):''}
+    </div>`;}).join('');
+  const lg=document.getElementById('jbVolLegacy');
+  lg.innerHTML=jbVolLegacy.length?`<details class="jb-vol-legacy"><summary>Earlier signups from the old homepage form (${jbVolLegacy.length})</summary>${jbVolLegacy.map(s=>`<div class="jb-wall-item"><div class="jb-wall-item-name">${jbE(s.name)}${s.role?` <span class="jb-wall-badge approved">${jbE(s.role)}</span>`:''}</div><p class="jb-wall-item-msg">${jbE(s.email)}${s.phone?' · '+jbE(s.phone):''}${s.date?' · '+jbE(s.date):''}</p>${s.message?`<p class="jb-wall-item-msg">"${jbE(s.message)}"</p>`:''}</div>`).join('')}</details>`:'';
+}
 let jbWallAdmin=[],jbWallFilter='all';
 async function loadWallAdmin(){const el=document.getElementById('jbWallAdminItems');el.innerHTML='<p class="jb-empty-state">Loading...</p>';try{const rows=parseCSV(await(await fetch(JB.WALL_URL+'&t='+Date.now())).text());jbWallAdmin=rows.slice(1).filter(r=>r[0]).map(r=>({name:r[0],location:r[1],message:r[2],status:r[3]||'pending'}));jbRenderWallAdmin();}catch(e){el.innerHTML='<p class="jb-empty-state">Could not load.</p>';}}
 function jbFilterWall(f,btn){jbWallFilter=f;document.querySelectorAll('#jbPane-wall .jb-filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');jbRenderWallAdmin();}
