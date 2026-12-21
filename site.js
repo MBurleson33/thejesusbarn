@@ -88,6 +88,20 @@
     if (burger) burger.setAttribute('aria-expanded', 'false');
   };
 
+  // ── ADMIN SHORTCUT ── the admin panel lives at admin.thejesusbarn.org (also /admin).
+  // Typing "jbadmin" on any page, or the hidden nav/footer dot, goes there.
+  window.jbPromptAdmin = function() {
+    var live = /(^|\.)thejesusbarn\.org$/.test(location.hostname);
+    location.href = live ? 'https://admin.thejesusbarn.org/' : '/admin/';
+  };
+  var typed = '';
+  document.addEventListener('keydown', function(e) {
+    var t = document.activeElement && document.activeElement.tagName;
+    if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || !e.key || e.key.length !== 1) return;
+    typed = (typed + e.key.toLowerCase()).slice(-10);
+    if (typed.endsWith('jbadmin')) window.jbPromptAdmin();
+  });
+
   document.addEventListener('DOMContentLoaded', function() {
     injectNav();
     injectFooter();

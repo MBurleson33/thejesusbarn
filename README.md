@@ -18,7 +18,7 @@ This repository contains the full website for The Jesus Barn LLC.
 - **Homepage** — Hero, before/after barn slider, video section, community wall, get involved form, REAP Fund section, contact
 - **Give Page** (`/give`) — Stripe payment integration with one-time and monthly giving, Apple Pay support, cover-the-fee checkbox
 - **REAP Fund Page** (`/needs`) — Community needs nomination form, public needs wall, The REAP Fund giving section
-- **Admin Panel** — Password-protected panel with tabs for Giving, Volunteers, Community Wall, Needs Wall, and Announcement (type `jbadmin`)
+- **Admin Panel** (`admin.thejesusbarn.org`, also `/admin`) — password-protected page with tabs for Giving, Volunteers, Community Wall, Needs Wall, and Announcement. Typing `jbadmin` on the site goes there.
 - **Inventory** (`inventory.thejesusbarn.org`, also `/inventory`) — team-password list of what the Barn owns and when each item was used; paste a list to add many at once
 - **Community Wall** — Approved posts with fullscreen carousel
 - **Announcement Banner** — Dismissable top banner driven by Google Sheets
@@ -57,6 +57,7 @@ This repository contains the full website for The Jesus Barn LLC.
 │   ├── volunteers.js       # Volunteer signups for admin (via Apps Script)
 │   ├── inventory.js        # Inventory reads/writes (via Apps Script)
 │   └── inventory-auth.js   # Inventory team-password login
+├── admin/                  # Admin page (admin.thejesusbarn.org)
 ├── inventory/              # Inventory page (inventory.thejesusbarn.org)
 ├── apps-script/            # Apps Script backup (Code.gs = full script) + section sources
 ├── images/                 # Logo, barn photos, OG image
