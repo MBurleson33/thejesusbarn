@@ -78,6 +78,10 @@ body { font-family: 'Lato', sans-serif; background: var(--white); color: var(--n
 .jb-vol-legacy summary { font-family: 'Lato', sans-serif; font-size: 0.72rem; color: var(--mid-grey); cursor: pointer; margin-bottom: 12px; }
 .jb-migrate { margin-top: 44px; padding-top: 8px; border-top: 1px solid var(--light-grey); }
 .jb-migrate-note { font-family: 'Lato', sans-serif; font-size: 0.7rem; color: var(--dark-grey); line-height: 1.6; margin-bottom: 14px; max-width: 620px; }
+.jb-edit-box { max-width: 560px; max-height: 88vh; overflow-y: auto; }
+.jb-edit-box .jb-field textarea { min-height: 70px; }
+.jb-edit-err { font-family: 'Lato', sans-serif; font-size: 0.7rem; color: #c00; min-height: 1em; margin: 4px 0 10px; }
+.jb-edit-sec { font-family: 'Cinzel', serif; font-size: 0.5rem; letter-spacing: 2px; text-transform: uppercase; color: var(--mid-grey); margin: 18px 0 10px; }
 .jb-confirm { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 10050; align-items: center; justify-content: center; padding: 20px; }
 .jb-confirm.open { display: flex; }
 .jb-confirm-box { background: var(--white); max-width: 420px; width: 100%; padding: 32px 28px 24px; border-radius: 2px; }
@@ -164,6 +168,7 @@ body { font-family: 'Lato', sans-serif; background: var(--white); color: var(--n
     <span class="jb-section-label">Volunteers</span>
     <input type="search" class="jb-vol-search" id="jbVolSearch" placeholder="Search name, area, city…" oninput="jbRenderVolunteers()">
     <div id="jbVolItems"></div>
+    <div class="jb-status" id="jbVolStatus"></div>
     <div id="jbVolLegacy"></div>
   </div>
   <div class="jb-admin-pane" id="jbPane-wall">
@@ -209,6 +214,17 @@ body { font-family: 'Lato', sans-serif; background: var(--white); color: var(--n
 </div>
 
 </div><!-- /#jbApp -->
+
+<!-- EDIT DIALOG (custom — no browser pop-ups) -->
+<div class="jb-confirm" id="jbEdit" role="dialog" aria-modal="true">
+  <div class="jb-confirm-box jb-edit-box">
+    <p class="jb-login-title" id="jbEditTitle"></p>
+    <form id="jbEditForm" novalidate><div id="jbEditFields"></div>
+      <p class="jb-edit-err" id="jbEditErr"></p>
+      <div class="jb-confirm-actions"><button type="button" class="jb-btn" id="jbEditCancel" style="background:var(--off-white);color:var(--near-black);">Cancel</button><button type="submit" class="jb-btn jb-btn-primary" id="jbEditSave">Save</button></div>
+    </form>
+  </div>
+</div>
 
 <!-- CONFIRM DIALOG (custom — no browser pop-ups) -->
 <div class="jb-confirm" id="jbConfirm" role="dialog" aria-modal="true">
@@ -282,6 +298,27 @@ async function loadVolunteers(){
     jbVols=data.volunteers||[];jbVolLegacy=data.legacy||[];jbRenderVolunteers();
   }catch(e){el.innerHTML='<p class="jb-empty-state">'+jbE(e.message)+'</p>';}
 }
+async function jbVolCall(payload){
+  const res=await fetch('/api/volunteers',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+jbToken},body:JSON.stringify(payload)});
+  const d=await res.json().catch(()=>({error:'Something went wrong.'}));
+  if(res.status===401){jbSignOut(true);throw new Error('Please sign in again.');}
+  if(!res.ok||d.error)throw new Error(d.error||'Something went wrong.');
+  return d;
+}
+async function jbEditVol(btn){const v=jbVols.find(x=>x.id===btn.dataset.id);if(!v)return;
+  const r=await jbEditDialog('Edit volunteer',[
+    {key:'name',label:'Name',max:80,req:true,sec:'Contact'},{key:'phone',label:'Phone',max:30,req:true},{key:'email',label:'Email',max:120,req:true},
+    {key:'address',label:'Address',max:200},{key:'city',label:'City',max:60},{key:'zip',label:'ZIP',max:12},
+    {key:'contactPref',label:'Contact preference (comma-separated, e.g. Text, Email)',max:100},{key:'bestTime',label:'Best time',max:200},
+    {key:'serveAreas',label:'Where they want to serve (Area: Role; Area: Role)',max:2000,area:true,sec:'Serving'},
+    {key:'story',label:'Their Jesus story',area:true,sec:'Their story'},{key:'church',label:'Church',max:200},{key:'scripture',label:'Favorite scripture',max:300},
+    {key:'why',label:'Why they want to serve',area:true},{key:'ideas',label:'Ideas',area:true},{key:'concerns',label:'Concerns',area:true},{key:'prayer',label:'Prayer request',area:true},{key:'other',label:'Other',area:true}],v,
+    f=>jbVolCall({action:'vol-edit',id:v.id,fields:f}));
+  if(r){jbVols=r.volunteers;jbVolLegacy=r.legacy;jbRenderVolunteers();}}
+async function jbDeleteVol(btn){const v=jbVols.find(x=>x.id===btn.dataset.id);if(!v)return;
+  if(!await jbConfirm('Delete this volunteer?',`${v.name} (${v.email}) will be removed from the volunteer list. This can’t be undone.`))return;
+  btn.disabled=true;
+  try{const r=await jbVolCall({action:'vol-delete',id:v.id});jbVols=r.volunteers;jbVolLegacy=r.legacy;jbRenderVolunteers();}catch(e){btn.disabled=false;jbFlash('jbVolStatus',e.message);}}
 function jbVolAreas(raw){
   const g={};String(raw||'').split(';').forEach(x=>{const i=x.indexOf(':');if(i<0)return;const c=x.slice(0,i).trim(),r=x.slice(i+1).trim();(g[c]=g[c]||[]).push(r);});
   return Object.entries(g).map(([c,rs])=>`<span class="jb-vol-area"><b>${jbE(c)}:</b> ${rs.map(jbE).join(', ')}</span>`).join('');
@@ -299,7 +336,7 @@ function jbRenderVolunteers(){
       <p class="jb-wall-item-msg">${v.phone?`<a href="tel:${jbE(v.phone)}">${jbE(v.phone)}</a>`:''}${v.phone&&v.email?' · ':''}${v.email?`<a href="mailto:${jbE(v.email)}">${jbE(v.email)}</a>`:''}${place?' · '+jbE(place):''}</p>
       ${(v.contactPref||v.bestTime)?`<p class="jb-wall-item-msg">Prefers ${jbE(v.contactPref||'any contact')}${v.bestTime?' · Best time: '+jbE(v.bestTime):''}</p>`:''}
       ${v.serveAreas?`<div class="jb-vol-areas">${jbVolAreas(v.serveAreas)}</div>`:''}
-      ${more.length?`<div class="jb-wall-actions"><button class="jb-filter-btn" onclick="jbVolOpen[${i}]=!jbVolOpen[${i}];jbRenderVolunteers()">${open?'Hide details':'More details'}</button></div>`:''}
+      <div class="jb-wall-actions">${more.length?`<button class="jb-filter-btn" onclick="jbVolOpen[${i}]=!jbVolOpen[${i}];jbRenderVolunteers()">${open?'Hide details':'More details'}</button>`:''}<button class="jb-filter-btn" data-id="${jbE(v.id)}" onclick="jbEditVol(this)">Edit</button><button class="jb-filter-btn" style="color:#c00;border-color:#fcc;" data-id="${jbE(v.id)}" onclick="jbDeleteVol(this)">Delete</button></div>
       ${open?more.map(([k,val])=>`<p class="jb-wall-item-msg"><strong>${k}:</strong> ${jbE(val)}</p>`).join(''):''}
     </div>`;}).join('');
   const lg=document.getElementById('jbVolLegacy');
@@ -312,6 +349,25 @@ async function jbAdm(payload){
   if(res.status===401){jbSignOut(true);throw new Error('Please sign in again.');}
   if(!res.ok||data.error)throw new Error(data.error||'Something went wrong.');
   return data;
+}
+function jbEditDialog(title,fields,values,save){
+  return new Promise(resolve=>{
+    const bd=document.getElementById('jbEdit'),form=document.getElementById('jbEditForm'),err=document.getElementById('jbEditErr'),btn=document.getElementById('jbEditSave');
+    document.getElementById('jbEditTitle').textContent=title;err.textContent='';btn.disabled=false;btn.textContent='Save';
+    document.getElementById('jbEditFields').innerHTML=fields.map(f=>`${f.sec?`<p class="jb-edit-sec">${jbE(f.sec)}</p>`:''}<div class="jb-field"><label>${jbE(f.label)}${f.req?'':' <span style="text-transform:none;letter-spacing:0;color:var(--mid-grey)">(optional)</span>'}</label>${f.area?`<textarea name="${f.key}" maxlength="${f.max||2000}" rows="3">${jbE(values[f.key])}</textarea>`:`<input name="${f.key}" maxlength="${f.max||200}" value="${jbE(values[f.key])}">`}</div>`).join('');
+    const done=v=>{bd.classList.remove('open');form.onsubmit=null;document.getElementById('jbEditCancel').onclick=null;bd.onclick=null;document.removeEventListener('keydown',key);resolve(v);};
+    const key=e=>{if(e.key==='Escape')done(null);};
+    document.getElementById('jbEditCancel').onclick=()=>done(null);
+    bd.onclick=e=>{if(e.target===bd)done(null);};
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const out={};fields.forEach(f=>{out[f.key]=form.elements[f.key].value.trim();});
+      const miss=fields.find(f=>f.req&&!out[f.key]);if(miss){err.textContent=miss.label+' is required.';form.elements[miss.key].focus();return;}
+      btn.disabled=true;btn.textContent='Saving…';err.textContent='';
+      try{done(await save(out));}catch(x){err.textContent=x.message;btn.disabled=false;btn.textContent='Save';}
+    };
+    document.addEventListener('keydown',key);bd.classList.add('open');setTimeout(()=>form.querySelector('input,textarea')?.focus(),40);
+  });
 }
 function jbConfirm(title,msg,okLabel){
   return new Promise(resolve=>{
@@ -329,15 +385,27 @@ function jbFlash(id,msg,ok){const s=document.getElementById(id);if(!s)return;s.c
 let jbWallAdmin=[],jbWallFilter='all';
 async function loadWallAdmin(){const el=document.getElementById('jbWallAdminItems');el.innerHTML='<p class="jb-empty-state">Loading...</p>';try{jbWallAdmin=(await jbAdm({action:'adm-wall-list'})).posts;jbRenderWallAdmin();}catch(e){el.innerHTML='<p class="jb-empty-state">'+jbE(e.message)+'</p>';}}
 function jbFilterWall(f,btn){jbWallFilter=f;document.querySelectorAll('#jbPane-wall .jb-filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');jbRenderWallAdmin();}
-function jbRenderWallAdmin(){const c=document.getElementById('jbWallAdminItems');const f=(jbWallFilter==='all'?jbWallAdmin:jbWallAdmin.filter(w=>jbWallFilter==='approved'?(w.status==='approved'||w.status==='featured'):w.status===jbWallFilter)).slice().reverse();if(!f.length){c.innerHTML='<p class="jb-empty-state">No posts found.</p>';return;}c.innerHTML=f.map(w=>`<div class="jb-wall-item"><div class="jb-wall-item-name">${jbE(w.name)}${w.location?', '+jbE(w.location):''} <span class="jb-wall-badge ${w.status==='featured'?'approved':jbE(w.status)}">${jbE(w.status)}</span></div><p class="jb-wall-item-msg">"${jbE(w.message)}"</p><div class="jb-wall-actions">${w.status==='pending'?`<button class="jb-btn jb-btn-primary" data-id="${jbE(w.id)}" onclick="jbWallSet(this,'approved')">Approve</button>`:''}<button class="jb-btn jb-btn-danger" data-id="${jbE(w.id)}" onclick="jbDeleteWall(this)">Delete</button></div></div>`).join('');}
+function jbRenderWallAdmin(){const c=document.getElementById('jbWallAdminItems');const f=(jbWallFilter==='all'?jbWallAdmin:jbWallAdmin.filter(w=>jbWallFilter==='approved'?(w.status==='approved'||w.status==='featured'):w.status===jbWallFilter)).slice().reverse();if(!f.length){c.innerHTML='<p class="jb-empty-state">No posts found.</p>';return;}c.innerHTML=f.map(w=>`<div class="jb-wall-item"><div class="jb-wall-item-name">${jbE(w.name)}${w.location?', '+jbE(w.location):''} <span class="jb-wall-badge ${w.status==='featured'?'approved':jbE(w.status)}">${jbE(w.status)}</span></div><p class="jb-wall-item-msg">"${jbE(w.message)}"</p><div class="jb-wall-actions">${w.status==='pending'?`<button class="jb-btn jb-btn-primary" data-id="${jbE(w.id)}" onclick="jbWallSet(this,'approved')">Approve</button>`:''}<button class="jb-btn" style="background:var(--off-white);color:var(--near-black);border:1px solid var(--light-grey);" data-id="${jbE(w.id)}" onclick="jbEditWall(this)">Edit</button><button class="jb-btn jb-btn-danger" data-id="${jbE(w.id)}" onclick="jbDeleteWall(this)">Delete</button></div></div>`).join('');}
 async function jbWallSet(btn,status){btn.disabled=true;btn.textContent='Saving…';try{jbWallAdmin=(await jbAdm({action:'adm-wall-set',id:btn.dataset.id,status})).posts;jbRenderWallAdmin();jbFlash('jbWallStatus','Approved — it’s on the wall now.',true);}catch(e){jbFlash('jbWallStatus',e.message);btn.disabled=false;btn.textContent='Approve';}}
+async function jbEditWall(btn){const w=jbWallAdmin.find(x=>x.id===btn.dataset.id);if(!w)return;
+  const r=await jbEditDialog('Edit wall post',[{key:'name',label:'Name',max:60,req:true},{key:'location',label:'From',max:60},{key:'message',label:'Message',max:400,area:true,req:true}],{...w,name:w.name.replace(/ \(posted anonymously\)$/,'')},
+    v=>jbAdm({action:'adm-wall-edit',id:w.id,fields:v}));
+  if(r){jbWallAdmin=r.posts;jbRenderWallAdmin();jbFlash('jbWallStatus','Saved.',true);}}
 async function jbDeleteWall(btn){const w=jbWallAdmin.find(x=>x.id===btn.dataset.id);if(!w||!await jbConfirm('Delete this post?',`“${w.message.slice(0,140)}${w.message.length>140?'…':''}” — ${w.name}. This can’t be undone.`))return;btn.disabled=true;try{jbWallAdmin=(await jbAdm({action:'adm-wall-delete',id:w.id})).posts;jbRenderWallAdmin();jbFlash('jbWallStatus','Deleted.',true);}catch(e){jbFlash('jbWallStatus',e.message);btn.disabled=false;}}
 
 let jbNeedsWall=[],jbNeedsWallFilter='all';
 async function loadNeedsWallAdmin(){const el=document.getElementById('jbNeedsWallItems');el.innerHTML='<p class="jb-empty-state">Loading...</p>';try{jbNeedsWall=(await jbAdm({action:'adm-needs-list'})).entries;jbRenderNeedsWallAdmin();}catch(e){el.innerHTML='<p class="jb-empty-state">'+jbE(e.message)+'</p>';}}
 function jbFilterNeedsWall(f,btn){jbNeedsWallFilter=f;document.querySelectorAll('#jbPane-needswall .jb-filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');jbRenderNeedsWallAdmin();}
-function jbRenderNeedsWallAdmin(){const c=document.getElementById('jbNeedsWallItems');const f=(jbNeedsWallFilter==='all'?jbNeedsWall:jbNeedsWall.filter(e=>e.status===jbNeedsWallFilter)).slice().reverse();if(!f.length){c.innerHTML='<p class="jb-empty-state">No nominations found.</p>';return;}c.innerHTML=f.map(e=>{const id=jbE(e.id),their=[e.theirPhone,e.theirEmail].filter(Boolean).map(jbE).join(' · ');return `<div class="jb-wall-item"><div class="jb-wall-item-name">${jbE(e.firstName||'—')} ${jbE(e.lastName||'')} <span class="jb-wall-badge ${jbE(e.status)}">${jbE(e.status)}</span></div>${their?`<p class="jb-wall-item-msg" style="font-size:0.7rem;color:var(--mid-grey);">Their contact: ${their}</p>`:''}${e.submitter?`<p class="jb-wall-item-msg" style="font-size:0.7rem;color:var(--mid-grey);">Submitted by: ${jbE(e.submitter)}${e.submitterPhone?' · '+jbE(e.submitterPhone):''}${e.submitterEmail?' · '+jbE(e.submitterEmail):''}</p>`:''}<p class="jb-wall-item-msg"><strong>Description:</strong> ${jbE(e.description||'—')}</p><p class="jb-wall-item-msg"><strong>Situation:</strong> ${jbE(e.situation||'—')}</p>${e.prayer?`<p class="jb-wall-item-msg" style="font-style:italic;">"${jbE(e.prayer)}"</p>`:''}<div class="jb-wall-actions">${e.status==='pending'?`<button class="jb-btn jb-btn-primary" data-id="${id}" onclick="jbNeedsSet(this,'approved')">Approve</button>`:''} ${e.status!=='met'?`<button class="jb-btn" style="background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7;" data-id="${id}" onclick="jbNeedsSet(this,'met')">Mark Met</button>`:''} <button class="jb-btn jb-btn-danger" data-id="${id}" onclick="jbDeleteNeedsWall(this)">Delete</button></div></div>`;}).join('');}
+function jbRenderNeedsWallAdmin(){const c=document.getElementById('jbNeedsWallItems');const f=(jbNeedsWallFilter==='all'?jbNeedsWall:jbNeedsWall.filter(e=>e.status===jbNeedsWallFilter)).slice().reverse();if(!f.length){c.innerHTML='<p class="jb-empty-state">No nominations found.</p>';return;}c.innerHTML=f.map(e=>{const id=jbE(e.id),their=[e.theirPhone,e.theirEmail].filter(Boolean).map(jbE).join(' · ');return `<div class="jb-wall-item"><div class="jb-wall-item-name">${jbE(e.firstName||'—')} ${jbE(e.lastName||'')} <span class="jb-wall-badge ${jbE(e.status)}">${jbE(e.status)}</span></div>${their?`<p class="jb-wall-item-msg" style="font-size:0.7rem;color:var(--mid-grey);">Their contact: ${their}</p>`:''}${e.submitter?`<p class="jb-wall-item-msg" style="font-size:0.7rem;color:var(--mid-grey);">Submitted by: ${jbE(e.submitter)}${e.submitterPhone?' · '+jbE(e.submitterPhone):''}${e.submitterEmail?' · '+jbE(e.submitterEmail):''}</p>`:''}<p class="jb-wall-item-msg"><strong>Description:</strong> ${jbE(e.description||'—')}</p><p class="jb-wall-item-msg"><strong>Situation:</strong> ${jbE(e.situation||'—')}</p>${e.prayer?`<p class="jb-wall-item-msg" style="font-style:italic;">"${jbE(e.prayer)}"</p>`:''}<div class="jb-wall-actions">${e.status==='pending'?`<button class="jb-btn jb-btn-primary" data-id="${id}" onclick="jbNeedsSet(this,'approved')">Approve</button>`:''} ${e.status!=='met'?`<button class="jb-btn" style="background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7;" data-id="${id}" onclick="jbNeedsSet(this,'met')">Mark Met</button>`:''} <button class="jb-btn" style="background:var(--off-white);color:var(--near-black);border:1px solid var(--light-grey);" data-id="${id}" onclick="jbEditNeed(this)">Edit</button> <button class="jb-btn jb-btn-danger" data-id="${id}" onclick="jbDeleteNeedsWall(this)">Delete</button></div></div>`;}).join('');}
 async function jbNeedsSet(btn,status){const label=btn.textContent;btn.disabled=true;btn.textContent='Saving…';try{jbNeedsWall=(await jbAdm({action:'adm-needs-set',id:btn.dataset.id,status})).entries;jbRenderNeedsWallAdmin();jbFlash('jbNeedsWallStatus',status==='met'?'Marked as met. Praise God!':'Approved — it’s on the BLESSing Fund page now.',true);}catch(e){jbFlash('jbNeedsWallStatus',e.message);btn.disabled=false;btn.textContent=label;}}
+async function jbEditNeed(btn){const e=jbNeedsWall.find(x=>x.id===btn.dataset.id);if(!e)return;
+  const r=await jbEditDialog('Edit nomination',[
+    {key:'firstName',label:'First name (shown publicly)',max:40,req:true,sec:'Person in need'},{key:'lastName',label:'Last name (private)',max:40},
+    {key:'theirPhone',label:'Their phone (private)',max:30},{key:'theirEmail',label:'Their email (private)',max:120},
+    {key:'description',label:'Description (shown publicly)',max:240,area:true,req:true},{key:'situation',label:'Situation (shown publicly)',max:1000,area:true},{key:'prayer',label:'Prayer (shown publicly)',max:600,area:true},
+    {key:'submitter',label:'Name',max:80,sec:'Submitted by (private)'},{key:'submitterPhone',label:'Phone',max:30},{key:'submitterEmail',label:'Email',max:120}],e,
+    v=>jbAdm({action:'adm-needs-edit',id:e.id,fields:v}));
+  if(r){jbNeedsWall=r.entries;jbRenderNeedsWallAdmin();jbFlash('jbNeedsWallStatus','Saved.',true);}}
 async function jbDeleteNeedsWall(btn){const e=jbNeedsWall.find(x=>x.id===btn.dataset.id);if(!e||!await jbConfirm('Delete this nomination?',`${e.firstName||''} ${e.lastName||''} — “${(e.description||'').slice(0,120)}”. This can’t be undone.`))return;btn.disabled=true;try{jbNeedsWall=(await jbAdm({action:'adm-needs-delete',id:e.id})).entries;jbRenderNeedsWallAdmin();jbFlash('jbNeedsWallStatus','Deleted.',true);}catch(err){jbFlash('jbNeedsWallStatus',err.message);btn.disabled=false;}}
 function jbPopulateAnnouncementPane(){document.getElementById('jbAnnText').value=jbAnn.text||'';document.getElementById('jbAnnLabel').value=jbAnn.linkLabel||'';document.getElementById('jbAnnTarget').value=jbAnn.linkTarget||'';document.getElementById('jbAnnActive').checked=jbAnn.active;}
 async function jbSaveAnnouncement(){

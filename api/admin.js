@@ -27,7 +27,7 @@ async function announcement() {
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (!checkToken(tokenFrom(req))) return res.status(401).json({ error: 'Not signed in' });
-  const { action, id, status, announcement: a } = req.body || {};
+  const { action, id, status, announcement: a, fields: f = {} } = req.body || {};
   try {
     switch (action) {
       case 'adm-wall-list': return res.json({ posts: await wallList() });
@@ -35,6 +35,12 @@ export default async function handler(req, res) {
         if (!WALL.includes(status)) return res.status(400).json({ error: 'Unknown status.' });
         await sb(`wall_posts?id=eq.${q(id)}`, { method: 'PATCH', body: { status }, prefer: 'return=minimal' });
         return res.json({ posts: await wallList() });
+      case 'adm-wall-edit': {
+        const name = clean(f.name, 60), message = clean(f.message, 400);
+        if (!name || !message) return res.status(400).json({ error: 'A name and message are required.' });
+        await sb(`wall_posts?id=eq.${q(id)}`, { method: 'PATCH', body: { name, location: clean(f.location, 60) || null, message }, prefer: 'return=minimal' });
+        return res.json({ posts: await wallList() });
+      }
       case 'adm-wall-delete':
         await sb(`wall_posts?id=eq.${q(id)}`, { method: 'DELETE', prefer: 'return=minimal' });
         return res.json({ posts: await wallList() });
@@ -43,6 +49,17 @@ export default async function handler(req, res) {
         if (!NEED.includes(status)) return res.status(400).json({ error: 'Unknown status.' });
         await sb(`needs?id=eq.${q(id)}`, { method: 'PATCH', body: { status, met_at: status === 'met' ? new Date().toISOString() : null }, prefer: 'return=minimal' });
         return res.json({ entries: await needsList() });
+      case 'adm-needs-edit': {
+        const firstName = clean(f.firstName, 40), description = clean(f.description, 240);
+        if (!firstName || !description) return res.status(400).json({ error: 'A first name and description are required.' });
+        await sb(`needs?id=eq.${q(id)}`, { method: 'PATCH', body: { first_name: firstName, description }, prefer: 'return=minimal' });
+        // the private details live in their own table (one row per need); create it if it's somehow missing
+        await sb('need_private?on_conflict=need_id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: {
+          need_id: id, their_last_name: clean(f.lastName, 40), their_phone: clean(f.theirPhone, 30) || null, their_email: clean(f.theirEmail, 120) || null,
+          situation: clean(f.situation, 1000), prayer: clean(f.prayer, 600) || null,
+          submitter_name: clean(f.submitter, 80), submitter_phone: clean(f.submitterPhone, 30), submitter_email: clean(f.submitterEmail, 120) } });
+        return res.json({ entries: await needsList() });
+      }
       case 'adm-needs-delete':
         await sb(`needs?id=eq.${q(id)}`, { method: 'DELETE', prefer: 'return=minimal' });
         return res.json({ entries: await needsList() });
