@@ -47,7 +47,7 @@ body { font-family: 'Lato', sans-serif; background: var(--white); color: var(--n
 .jb-section-label:first-child { margin-top: 0; }
 .jb-field { margin-bottom: 16px; }
 .jb-field label { display: block; font-family: 'Lato', sans-serif; font-size: 0.58rem; letter-spacing: 2px; text-transform: uppercase; color: var(--dark-grey); margin-bottom: 5px; }
-.jb-field input, .jb-field textarea { width: 100%; padding: 10px 14px; background: var(--off-white); border: 1px solid var(--light-grey); border-radius: 2px; font-family: 'Lato', sans-serif; font-size: 0.88rem; color: var(--near-black); outline: none; }
+.jb-field input, .jb-field textarea, .jb-field select { width: 100%; padding: 10px 14px; background: var(--off-white); border: 1px solid var(--light-grey); border-radius: 2px; font-family: 'Lato', sans-serif; font-size: 0.88rem; color: var(--near-black); outline: none; }
 .jb-field textarea { resize: vertical; min-height: 80px; }
 .jb-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .jb-btn { font-family: 'Lato', sans-serif; font-weight: 700; font-size: 0.65rem; letter-spacing: 1.5px; text-transform: uppercase; padding: 12px 24px; border: none; cursor: pointer; transition: background 0.2s; border-radius: 2px; }
@@ -203,6 +203,16 @@ body { font-family: 'Lato', sans-serif; background: var(--white); color: var(--n
     <button class="jb-btn jb-btn-primary" onclick="jbSaveAnnouncement()">Save Announcement</button>
     <div class="jb-status" id="jbAnnStatus"></div>
     <p style="font-family:'Lato',sans-serif;font-size:.62rem;color:var(--mid-grey);margin-top:8px;">This banner shows on the website and in the Barn app.</p>
+
+    <div class="jb-push" style="margin-top:36px;padding-top:24px;border-top:1px solid var(--light-grey);">
+      <span class="jb-section-label">Send a phone notification</span>
+      <p style="font-family:'Lato',sans-serif;font-size:.7rem;color:var(--mid-grey);margin:0 0 14px;">Goes to everyone with the Barn app on their phone who has that kind of notification turned on.</p>
+      <div class="jb-field"><label>Title</label><input type="text" id="jbPushTitle" maxlength="80" placeholder="Worship night is moved to Friday"></div>
+      <div class="jb-field"><label>Message</label><textarea id="jbPushBody" rows="2" maxlength="200" placeholder="Same time, 6:30 PM. See you there!"></textarea></div>
+      <div class="jb-field"><label>Send to people who get</label><select id="jbPushTopic"><option value="news">Barn news</option><option value="gatherings">New gatherings</option><option value="needs">Neighbors in need</option></select></div>
+      <button class="jb-btn jb-btn-primary" onclick="jbSendPush(this)">Send notification</button>
+      <div class="jb-status" id="jbPushStatus"></div>
+    </div>
 
     <div class="jb-migrate" id="jbMigrate">
       <span class="jb-section-label">One-time: copy from Google Sheets</span>
@@ -416,6 +426,16 @@ async function jbSaveAnnouncement(){
   catch(e){jbFlash('jbAnnStatus',e.message);}
 }
 
+async function jbSendPush(btn){
+  const title=document.getElementById('jbPushTitle').value.trim(),body=document.getElementById('jbPushBody').value.trim(),topic=document.getElementById('jbPushTopic').value;
+  if(!title){jbFlash('jbPushStatus','Add a title.');return;}
+  const who=document.getElementById('jbPushTopic').selectedOptions[0].textContent;
+  if(!await jbConfirm('Send this notification?',`“${title}”${body?' — '+body:''} It goes right away to everyone with “${who}” turned on, and can’t be taken back.`,'Send now'))return;
+  btn.disabled=true;btn.textContent='Sending…';
+  try{await jbAdm({action:'adm-push-send',fields:{title,body,topic}});jbFlash('jbPushStatus','Sent!',true);document.getElementById('jbPushTitle').value='';document.getElementById('jbPushBody').value='';}
+  catch(e){jbFlash('jbPushStatus',e.message);}
+  finally{btn.disabled=false;btn.textContent='Send notification';}
+}
 
 // ── ONE-TIME COPY FROM GOOGLE SHEETS ──
 async function jbMigrate(btn){

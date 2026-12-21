@@ -2,6 +2,7 @@
 // Checks the admin login, then reads/writes Supabase with the server's secret key.
 import { checkToken, tokenFrom } from './_token.js';
 import { sb, q, clean } from './_sb.js';
+import { sendTopic, fcmReady } from './_fcm.js';
 
 const WALL = ['pending', 'approved', 'featured', 'rejected'];
 const NEED = ['pending', 'approved', 'met', 'rejected'];
@@ -70,6 +71,15 @@ export default async function handler(req, res) {
         // One current banner, shared with the app: switch the old one off, save the new one.
         await sb('announcements?active=eq.true', { method: 'PATCH', body: { active: false }, prefer: 'return=minimal' });
         if (text) await sb('announcements', { method: 'POST', body: { text, link_label: linkLabel || null, link_target: linkTarget || null, active: !!a?.active }, prefer: 'return=minimal' });
+        return res.json({ ok: true });
+      }
+      case 'adm-push-send': { // a notification to everyone with the app who has that kind turned on
+        if (!fcmReady()) return res.status(400).json({ error: 'Phone notifications are not set up yet (FIREBASE_SERVICE_ACCOUNT in Vercel).' });
+        const title = clean(f.title, 80), body = clean(f.body, 200), topic = clean(f.topic, 20) || 'news';
+        if (!title) return res.status(400).json({ error: 'Add a title.' });
+        if (!['news', 'gatherings', 'needs'].includes(topic)) return res.status(400).json({ error: 'Pick who gets it.' });
+        const route = { news: '#/home', gatherings: '#/events', needs: '#/care' }[topic];
+        await sendTopic(topic, { title, body, route });
         return res.json({ ok: true });
       }
     }
