@@ -294,7 +294,13 @@ nav {
 </footer>
 
 <script>
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbycmcGiPFA0Pfj0w1G8QVWeR_UpOmu2DNhpY8TXMQigL8-HJPHjDi7E0mdRVw4FXoMusQ/exec';
+// Sends a form to the site's server, which saves it and emails the Barn
+async function jbSubmit(payload) {
+  const r = await fetch('/api/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.error) throw new Error(d.error || 'Something went wrong.');
+  return d;
+}
 
 // ── SERVE AREAS ACCORDION ──
 const SERVE_AREAS = [
@@ -394,11 +400,8 @@ async function submitVolunteer() {
   btn.disabled = true;
 
   try {
-    await fetch(SCRIPT_URL, {
-      method: 'POST', mode: 'no-cors',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        sheet: 'volunteer',
+    await jbSubmit({
+        form: 'volunteer',
         name, phone, email,
         address:   document.getElementById('volAddress').value.trim(),
         city:      document.getElementById('volCity').value.trim(),
@@ -414,8 +417,7 @@ async function submitVolunteer() {
         prayer:    document.getElementById('volPrayer').value.trim(),
         serveAreas: areas,
         other:     document.getElementById('volOther').value.trim()
-      })
-    });
+      });
     status.textContent = "Thank you, " + name.split(' ')[0] + "! We're so grateful for your heart to serve. We'll be in touch soon.";
     status.className = 'vol-status success';
     btn.textContent = 'Submitted — Thank You! ✓';

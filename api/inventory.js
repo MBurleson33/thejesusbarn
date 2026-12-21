@@ -1,39 +1,66 @@
-// api/inventory.js — bridge between the inventory page (inventory.thejesusbarn.org) and Google Apps Script.
-// The browser never talks to Apps Script directly for inventory: this route checks the team-password
-// session first, then forwards the request with a shared INVENTORY_KEY that the script verifies.
+// api/inventory.js — the inventory page (inventory.thejesusbarn.org). Team-password session,
+// then Supabase with the server's secret key.
 import { tokenFrom } from './_token.js';
 import { checkInvToken } from './_invtoken.js';
+import { sb, q, clean, ymdHm } from './_sb.js';
 
-const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbycmcGiPFA0Pfj0w1G8QVWeR_UpOmu2DNhpY8TXMQigL8-HJPHjDi7E0mdRVw4FXoMusQ/exec';
-const ACTIONS = ['inv-list', 'inv-save', 'inv-delete', 'inv-use', 'inv-unuse', 'inv-bulk'];
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date()); // yyyy-mm-dd
+
+async function list() {
+  const [items, log] = await Promise.all([
+    sb('inventory_items?select=*&order=name.asc&limit=5000'),
+    sb('inventory_log?select=*&order=used_on.desc,created_at.desc&limit=20000'),
+  ]);
+  return {
+    items: items.map(i => ({ id: i.id, name: i.name, category: i.category, qty: i.qty, location: i.location, notes: i.notes, added: ymdHm(i.created_at) })),
+    log: log.map(l => ({ id: l.id, itemId: l.item_id, date: String(l.used_on || '').slice(0, 10), by: l.used_by, note: l.note, logged: ymdHm(l.created_at) })),
+  };
+}
+const itemRow = it => ({ name: clean(it.name, 120), category: clean(it.category, 60), qty: clean(it.qty, 12) || '1', location: clean(it.location, 120), notes: clean(it.notes, 500) });
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (!checkInvToken(tokenFrom(req))) return res.status(401).json({ error: 'Not signed in' });
-
-  const key = process.env.INVENTORY_KEY;
-  if (!key) return res.status(500).json({ error: 'INVENTORY_KEY is not set in Vercel.' });
-
   const { action, item, items, id, use } = req.body || {};
-  if (!ACTIONS.includes(action)) return res.status(400).json({ error: 'Unknown action' });
-
   try {
-    // Apps Script answers a POST with a redirect; fetch follows it to read the JSON reply.
-    const r = await fetch(process.env.SCRIPT_URL || DEFAULT_SCRIPT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, item, items, id, use, key }),
-      redirect: 'follow',
-    });
-    const text = await r.text();
-    let data;
-    try { data = JSON.parse(text); }
-    catch { return res.status(502).json({ error: 'The Google Sheet didn’t answer. Is the inventory script deployed?' }); }
-    if (!data.error && !Array.isArray(data.items)) {
-      return res.status(502).json({ error: 'The Google Sheet answered, but it’s running an older version of the script. In Apps Script, paste in the latest Code.gs, then Deploy → Manage deployments → Edit → New version → Deploy.' });
+    switch (action) {
+      case 'inv-list': break;
+      case 'inv-save': {
+        const row = itemRow(item || {});
+        if (!row.name) return res.status(400).json({ error: 'Please give the item a name.' });
+        if (item.id) await sb(`inventory_items?id=eq.${q(item.id)}`, { method: 'PATCH', body: row, prefer: 'return=minimal' });
+        else await sb('inventory_items', { method: 'POST', body: row, prefer: 'return=minimal' });
+        break;
+      }
+      case 'inv-bulk': {
+        if (!Array.isArray(items) || !items.length) return res.status(400).json({ error: 'Nothing to add.' });
+        const have = new Set((await sb('inventory_items?select=name')).map(r => r.name.trim().toLowerCase()));
+        const rows = [];
+        for (const it of items.slice(0, 300)) {
+          const r = itemRow(it || {}); const k = r.name.toLowerCase();
+          if (!r.name || have.has(k)) continue; have.add(k); rows.push(r);
+        }
+        if (rows.length) await sb('inventory_items', { method: 'POST', body: rows, prefer: 'return=minimal' });
+        break;
+      }
+      case 'inv-delete':
+        await sb(`inventory_items?id=eq.${q(id)}`, { method: 'DELETE', prefer: 'return=minimal' }); // its log goes with it
+        break;
+      case 'inv-use': {
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(use?.date || '') ? use.date : today();
+        await sb('inventory_log', { method: 'POST', body: { item_id: String(use?.itemId || ''), used_on: date, used_by: clean(use?.by, 80), note: clean(use?.note, 200) }, prefer: 'return=minimal' });
+        break;
+      }
+      case 'inv-unuse':
+        await sb(`inventory_log?id=eq.${q(id)}`, { method: 'DELETE', prefer: 'return=minimal' });
+        break;
+      default: return res.status(400).json({ error: 'Unknown action' });
     }
-    return res.status(data.error ? 400 : 200).json(data);
+    return res.json(await list());
   } catch (e) {
-    return res.status(502).json({ error: 'Could not reach the Google Sheet.' });
+    const msg = e.status !== 409 ? e.message
+      : e.code === '23503' ? 'That item no longer exists. Refresh to see the latest.'
+      : 'An item with that name already exists.';
+    return res.status(e.status || 500).json({ error: msg });
   }
 }

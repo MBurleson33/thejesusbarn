@@ -1,43 +1,61 @@
-// api/admin.js — admin-only actions for the Community Wall, Needs Wall (BLESSing Fund) and
-// announcement banner. Checks the admin login, then calls Apps Script with INVENTORY_KEY.
-// The public script address can no longer approve/delete posts or read nominee details.
+// api/admin.js — admin-only actions for the Community Wall, BLESSing Fund and banner (admin.thejesusbarn.org).
+// Checks the admin login, then reads/writes Supabase with the server's secret key.
 import { checkToken, tokenFrom } from './_token.js';
+import { sb, q, clean } from './_sb.js';
 
-const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbycmcGiPFA0Pfj0w1G8QVWeR_UpOmu2DNhpY8TXMQigL8-HJPHjDi7E0mdRVw4FXoMusQ/exec';
-// action → the list the script must send back (null = just { ok: true })
-const ACTIONS = {
-  'adm-wall-list': 'posts', 'adm-wall-set': 'posts', 'adm-wall-delete': 'posts',
-  'adm-needs-list': 'entries', 'adm-needs-set': 'entries', 'adm-needs-delete': 'entries',
-  'adm-announce-save': null,
-};
+const WALL = ['pending', 'approved', 'featured', 'rejected'];
+const NEED = ['pending', 'approved', 'met', 'rejected'];
+
+async function wallList() {
+  const rows = await sb('wall_posts?select=id,name,location,message,status,anonymous&order=created_at.asc&limit=2000');
+  return rows.map(r => ({ id: r.id, name: r.name + (r.anonymous ? ' (posted anonymously)' : ''), location: r.location || '', message: r.message, status: r.status }));
+}
+async function needsList() {
+  const needs = await sb('needs?select=id,first_name,description,status&order=created_at.asc&limit=2000');
+  const priv = needs.length ? await sb(`need_private?need_id=in.(${needs.map(n => q(n.id)).join(',')})&select=*`) : [];
+  const p = Object.fromEntries(priv.map(x => [x.need_id, x]));
+  return needs.map(n => ({ id: n.id, firstName: n.first_name, description: n.description, status: n.status,
+    situation: p[n.id]?.situation || '', prayer: p[n.id]?.prayer || '', submitter: p[n.id]?.submitter_name || '',
+    submitterPhone: p[n.id]?.submitter_phone || '', submitterEmail: p[n.id]?.submitter_email || '',
+    lastName: p[n.id]?.their_last_name || '', theirPhone: p[n.id]?.their_phone || '', theirEmail: p[n.id]?.their_email || '' }));
+}
+async function announcement() {
+  const [a] = await sb('announcements?select=text,link_label,link_target,active&order=created_at.desc&limit=1');
+  return a ? { text: a.text, active: a.active, linkLabel: a.link_label || '', linkTarget: a.link_target || '' } : { text: '', active: false, linkLabel: '', linkTarget: '' };
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (!checkToken(tokenFrom(req))) return res.status(401).json({ error: 'Not signed in' });
-
-  const key = process.env.INVENTORY_KEY;
-  if (!key) return res.status(500).json({ error: 'INVENTORY_KEY is not set in Vercel.' });
-
-  const { action, id, status, announcement } = req.body || {};
-  if (!(action in ACTIONS)) return res.status(400).json({ error: 'Unknown action' });
-
+  const { action, id, status, announcement: a } = req.body || {};
   try {
-    const r = await fetch(process.env.SCRIPT_URL || DEFAULT_SCRIPT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, id, status, announcement, key }),
-      redirect: 'follow',
-    });
-    const text = await r.text();
-    let data;
-    try { data = JSON.parse(text); }
-    catch { return res.status(502).json({ error: 'The Google Sheet didn’t answer. Is the latest script deployed?' }); }
-    const want = ACTIONS[action];
-    if (!data.error && (want ? !Array.isArray(data[want]) : !data.ok)) {
-      return res.status(502).json({ error: 'The Google Sheet answered, but it’s running an older version of the script. In Apps Script, paste in the latest Code.gs, then Deploy → Manage deployments → Edit → New version → Deploy.' });
+    switch (action) {
+      case 'adm-wall-list': return res.json({ posts: await wallList() });
+      case 'adm-wall-set':
+        if (!WALL.includes(status)) return res.status(400).json({ error: 'Unknown status.' });
+        await sb(`wall_posts?id=eq.${q(id)}`, { method: 'PATCH', body: { status }, prefer: 'return=minimal' });
+        return res.json({ posts: await wallList() });
+      case 'adm-wall-delete':
+        await sb(`wall_posts?id=eq.${q(id)}`, { method: 'DELETE', prefer: 'return=minimal' });
+        return res.json({ posts: await wallList() });
+      case 'adm-needs-list': return res.json({ entries: await needsList() });
+      case 'adm-needs-set':
+        if (!NEED.includes(status)) return res.status(400).json({ error: 'Unknown status.' });
+        await sb(`needs?id=eq.${q(id)}`, { method: 'PATCH', body: { status, met_at: status === 'met' ? new Date().toISOString() : null }, prefer: 'return=minimal' });
+        return res.json({ entries: await needsList() });
+      case 'adm-needs-delete':
+        await sb(`needs?id=eq.${q(id)}`, { method: 'DELETE', prefer: 'return=minimal' });
+        return res.json({ entries: await needsList() });
+      case 'adm-announce-get': return res.json({ announcement: await announcement() });
+      case 'adm-announce-save': {
+        const text = clean(a?.text, 200), linkLabel = clean(a?.linkLabel, 40), linkTarget = clean(a?.linkTarget, 300);
+        if (linkTarget && !/^(\/|#|https?:\/\/|mailto:|tel:)/i.test(linkTarget)) return res.status(400).json({ error: 'Link Target should start with /, #, https://, mailto: or tel:' });
+        // One current banner, shared with the app: switch the old one off, save the new one.
+        await sb('announcements?active=eq.true', { method: 'PATCH', body: { active: false }, prefer: 'return=minimal' });
+        if (text) await sb('announcements', { method: 'POST', body: { text, link_label: linkLabel || null, link_target: linkTarget || null, active: !!a?.active }, prefer: 'return=minimal' });
+        return res.json({ ok: true });
+      }
     }
-    return res.status(data.error ? 400 : 200).json(data);
-  } catch (e) {
-    return res.status(502).json({ error: 'Could not reach the Google Sheet.' });
-  }
+    return res.status(400).json({ error: 'Unknown action' });
+  } catch (e) { return res.status(e.status || 500).json({ error: e.message }); }
 }

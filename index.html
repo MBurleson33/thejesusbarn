@@ -492,10 +492,13 @@ footer { background: #141414; padding: 64px 48px 32px; border-top: 1px solid rgb
 
 <script src="/site.js"></script>
 <script>
-const JB = {
-  SCRIPT_URL       : 'https://script.google.com/macros/s/AKfycbycmcGiPFA0Pfj0w1G8QVWeR_UpOmu2DNhpY8TXMQigL8-HJPHjDi7E0mdRVw4FXoMusQ/exec',
-  ANNOUNCEMENT_URL : 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQFmaX_W16oQbNcqNjjTxjGCT-sCRO-g-BlRgxtS4TOrfkoybpt0Xi7fxrMQTAl5uXvdEHfU3gHqn3S/pub?gid=124696312&single=true&output=csv',
-};
+// Sends a form to the site's server, which saves it and emails the Barn
+async function jbSubmit(payload) {
+  const r = await fetch('/api/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.error) throw new Error(d.error || 'Something went wrong.');
+  return d;
+}
 
 // ── SCROLL ──
 const btt = document.getElementById('btt');
@@ -527,8 +530,8 @@ let jbAnn={text:'',active:false,linkLabel:'',linkTarget:''};
 async function loadAnnouncement(){
   try{
     const dismissed=localStorage.getItem('jbAnnDismissed');
-    const rows=parseCSV(await(await fetch(JB.ANNOUNCEMENT_URL+'&t='+Date.now())).text());
-    rows.forEach(r=>{if(r[0]==='text')jbAnn.text=r[1]||'';if(r[0]==='active')jbAnn.active=(r[1]||'').toLowerCase()==='true';if(r[0]==='linkLabel')jbAnn.linkLabel=r[1]||'';if(r[0]==='linkTarget')jbAnn.linkTarget=r[1]||'';});
+    const a=await(await fetch('/api/public?what=banner')).json();
+    jbAnn={text:a.text||'',active:!!a.active,linkLabel:a.linkLabel||'',linkTarget:a.linkTarget||''};
     if(dismissed===jbAnn.text)return;
     renderAnnouncement();
   }catch(e){console.warn('Announcement:',e);}
@@ -555,7 +558,7 @@ async function submitContact(){
   const status=document.getElementById('ctStatus');
   status.className='contact-status';status.textContent='Sending...';status.style.display='block';
   try{
-    await fetch(JB.SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet:'contact',name,email,message:msg})});
+    await jbSubmit({form:'contact',name,email,message:msg});
     status.className='contact-status success';status.textContent="Thank you! We'll be in touch soon.";
     ['ctName','ctEmail','ctMsg'].forEach(id=>document.getElementById(id).value='');
   }catch(e){status.className='contact-status error';status.textContent='Something went wrong. Email hello@thejesusbarn.org directly.';}

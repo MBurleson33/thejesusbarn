@@ -290,8 +290,13 @@ nav {
 </footer>
 
 <script>
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbycmcGiPFA0Pfj0w1G8QVWeR_UpOmu2DNhpY8TXMQigL8-HJPHjDi7E0mdRVw4FXoMusQ/exec';
-const WALL_CSV  = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQFmaX_W16oQbNcqNjjTxjGCT-sCRO-g-BlRgxtS4TOrfkoybpt0Xi7fxrMQTAl5uXvdEHfU3gHqn3S/pub?gid=79572446&single=true&output=csv';
+// Sends a form to the site's server, which saves it and emails the Barn
+async function jbSubmit(payload) {
+  const r = await fetch('/api/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.error) throw new Error(d.error || 'Something went wrong.');
+  return d;
+}
 const PER_PAGE  = 9;
 
 let allPosts = [], shown = 0;
@@ -306,16 +311,10 @@ function shuffle(arr) {
 
 async function loadWall() {
   try {
-    // Approved/featured posts only, straight from the script (pending posts are never sent).
-    let approved = null;
-    try {
-      const data = await (await fetch(SCRIPT_URL + '?action=wall&t=' + Date.now())).json();
-      if (Array.isArray(data.posts)) approved = data.posts.map(p => [p.name, p.location, p.message, p.featured ? 'featured' : 'approved']);
-    } catch (e) {}
-    if (!approved) { // fallback while an older script version is still deployed
-      const rows = parseCSV(await (await fetch(WALL_CSV + '&t=' + Date.now())).text());
-      approved = rows.slice(1).filter(r => r[0] && r[2] && (r[3] === 'approved' || r[3] === 'featured'));
-    }
+    // Approved/featured posts only (anonymous posts arrive already named "Anonymous")
+    const data = await (await fetch('/api/public?what=wall')).json();
+    if (!Array.isArray(data.posts)) throw new Error(data.error || 'Could not load');
+    const approved = data.posts.map(p => [p.name, p.location, p.message, p.featured ? 'featured' : 'approved']);
     allPosts = shuffle(approved);
     document.getElementById('wallLoading').style.display = 'none';
     if (!allPosts.length) {
@@ -378,11 +377,7 @@ async function submitWall() {
   status.className = 'wall-status';
 
   try {
-    await fetch(SCRIPT_URL, {
-      method: 'POST', mode: 'no-cors',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sheet: 'wall-submit', name, location: loc, message: msg })
-    });
+    await jbSubmit({ form: 'wall', name, location: loc, message: msg });
     status.textContent = 'Thank you, ' + name.split(' ')[0] + '! Your post has been submitted and will appear after review.';
     status.className = 'wall-status success';
     document.getElementById('wName').value = '';

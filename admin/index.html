@@ -76,6 +76,8 @@ body { font-family: 'Lato', sans-serif; background: var(--white); color: var(--n
 .jb-wall-item-msg a { color: inherit; }
 .jb-vol-legacy { margin-top: 28px; }
 .jb-vol-legacy summary { font-family: 'Lato', sans-serif; font-size: 0.72rem; color: var(--mid-grey); cursor: pointer; margin-bottom: 12px; }
+.jb-migrate { margin-top: 44px; padding-top: 8px; border-top: 1px solid var(--light-grey); }
+.jb-migrate-note { font-family: 'Lato', sans-serif; font-size: 0.7rem; color: var(--dark-grey); line-height: 1.6; margin-bottom: 14px; max-width: 620px; }
 .jb-confirm { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 10050; align-items: center; justify-content: center; padding: 20px; }
 .jb-confirm.open { display: flex; }
 .jb-confirm-box { background: var(--white); max-width: 420px; width: 100%; padding: 32px 28px 24px; border-radius: 2px; }
@@ -187,7 +189,7 @@ body { font-family: 'Lato', sans-serif; background: var(--white); color: var(--n
   </div>
   <div class="jb-admin-pane" id="jbPane-announcement">
     <span class="jb-section-label">Announcement Banner</span>
-    <div class="jb-field"><label>Banner Text</label><textarea id="jbAnnText" rows="3"></textarea></div>
+    <div class="jb-field"><label>Banner Text</label><textarea id="jbAnnText" rows="3" maxlength="200"></textarea></div>
     <div class="jb-field-row">
       <div class="jb-field"><label>Link Label</label><input type="text" id="jbAnnLabel" placeholder="Learn More"></div>
       <div class="jb-field"><label>Link Target</label><input type="text" id="jbAnnTarget" placeholder="#section or /page"></div>
@@ -195,6 +197,14 @@ body { font-family: 'Lato', sans-serif; background: var(--white); color: var(--n
     <div class="jb-field" style="margin-bottom:20px;"><label><input type="checkbox" id="jbAnnActive" style="margin-right:8px;">Active (show banner)</label></div>
     <button class="jb-btn jb-btn-primary" onclick="jbSaveAnnouncement()">Save Announcement</button>
     <div class="jb-status" id="jbAnnStatus"></div>
+    <p style="font-family:'Lato',sans-serif;font-size:.62rem;color:var(--mid-grey);margin-top:8px;">This banner shows on the website and in the Barn app.</p>
+
+    <div class="jb-migrate" id="jbMigrate">
+      <span class="jb-section-label">One-time: copy from Google Sheets</span>
+      <p class="jb-migrate-note">Copies wall posts, BLESSing Fund nominations, volunteers, old signups, inventory and the banner from the Google Sheet into the new database. It only runs once and undoes itself if anything goes wrong.</p>
+      <button class="jb-btn jb-btn-primary" id="jbMigrateBtn" onclick="jbMigrate(this)">Copy from Google Sheets</button>
+      <div class="jb-status" id="jbMigrateStatus"></div>
+    </div>
   </div>
 </div>
 
@@ -211,16 +221,11 @@ body { font-family: 'Lato', sans-serif; background: var(--white); color: var(--n
 
 
 <script>
-const JB = {
-  ANNOUNCEMENT_URL : 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQFmaX_W16oQbNcqNjjTxjGCT-sCRO-g-BlRgxtS4TOrfkoybpt0Xi7fxrMQTAl5uXvdEHfU3gHqn3S/pub?gid=124696312&single=true&output=csv',
-};
-function parseCSV(t){return t.trim().split('\n').map(l=>{const c=[];let cur='',q=false;for(let i=0;i<l.length;i++){if(l[i]==='"'){q=!q;}else if(l[i]===','&&!q){c.push(cur);cur='';}else cur+=l[i];}c.push(cur);return c.map(x=>x.trim().replace(/^"|"$/g,''));});}
 
 // ── ANNOUNCEMENT (current values, for the Announcement tab) ──
 let jbAnn={text:'',active:false,linkLabel:'',linkTarget:''};
 async function loadAnnouncement(){
-  const rows=parseCSV(await(await fetch(JB.ANNOUNCEMENT_URL+'&t='+Date.now())).text());
-  rows.forEach(r=>{if(r[0]==='text')jbAnn.text=r[1]||'';if(r[0]==='active')jbAnn.active=(r[1]||'').toLowerCase()==='true';if(r[0]==='linkLabel')jbAnn.linkLabel=r[1]||'';if(r[0]==='linkTarget')jbAnn.linkTarget=r[1]||'';});
+  jbAnn=(await jbAdm({action:'adm-announce-get'})).announcement||jbAnn;
 }
 function renderAnnouncement(){ /* the banner itself shows on the public site */ }
 
@@ -343,6 +348,23 @@ async function jbSaveAnnouncement(){
   catch(e){jbFlash('jbAnnStatus',e.message);}
 }
 
+
+// ── ONE-TIME COPY FROM GOOGLE SHEETS ──
+async function jbMigrate(btn){
+  if(!await jbConfirm('Copy everything from Google Sheets?','Wall posts, nominations, volunteers, old signups, inventory and the banner are copied into the new database. Run this once, right before switching the site over.','Copy now'))return;
+  btn.disabled=true;btn.textContent='Copying…';
+  const st=document.getElementById('jbMigrateStatus');
+  try{
+    const res=await fetch('/api/migrate',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+jbToken}});
+    const d=await res.json().catch(()=>({error:'Something went wrong.'}));
+    if(res.status===401){jbSignOut(true);return;}
+    if(!res.ok||d.error)throw new Error(d.error);
+    const c=d.copied;
+    st.className='jb-status success';
+    st.textContent=`Done! Copied ${c.wall} wall posts, ${c.needs} nominations, ${c.volunteers} volunteers, ${c.oldSignups} old signups, ${c.inventoryItems} inventory items (${c.inventoryUses} uses)${c.banner?' and the banner':''}.${c.skipped.length?' Skipped: '+c.skipped.join(', ')+'.':''}`;
+    btn.textContent='Copied ✓';
+  }catch(e){st.className='jb-status error';st.textContent=e.message;btn.disabled=false;btn.textContent='Copy from Google Sheets';}
+}
 
 // ── START ──
 (function(){

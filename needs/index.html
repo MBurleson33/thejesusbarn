@@ -752,7 +752,13 @@
 
 <script src="https://js.stripe.com/v3/"></script>
 <script>
-  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbycmcGiPFA0Pfj0w1G8QVWeR_UpOmu2DNhpY8TXMQigL8-HJPHjDi7E0mdRVw4FXoMusQ/exec';
+  // Sends a form to the site's server, which saves it and emails the Barn
+  async function jbSubmit(payload) {
+    const r = await fetch('/api/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.error) throw new Error(d.error || 'Something went wrong.');
+    return d;
+  }
   const PER_PAGE = 6;
   let allNeeds = [];
   let needsPage = 0;
@@ -811,7 +817,7 @@
 
   async function loadNeeds() {
     try {
-      const res  = await fetch(SCRIPT_URL + '?action=needs-wall&t=' + Date.now());
+      const res  = await fetch('/api/public?what=needs');
       const data = await res.json();
       allNeeds = (data.entries || []).filter(e => e.status === 'approved' || e.status === 'met');
       needsPage = 0;
@@ -858,12 +864,8 @@
     btn.disabled = true;
 
     try {
-      await fetch(SCRIPT_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({
-          action: 'needs-wall',
+      await jbSubmit({
+          form: 'need',
           submitter: yourFirst + ' ' + yourLast,
           submitterPhone: yourPhone,
           submitterEmail: yourEmail,
@@ -875,9 +877,7 @@
           description: desc,
           situation,
           prayer
-        })
-      });
-      // no-cors means we can't read the response — assume success if no error thrown
+        });
       status.textContent = 'Thank you — your nomination has been received. Our team will review it and reach out to you shortly.';
       status.className = 'form-status success';
       ['nwYourFirst','nwYourLast','nwYourPhone','nwYourEmail','nwTheirFirst','nwTheirLast','nwTheirPhone','nwTheirEmail','nwDesc','nwSituation','nwPrayer'].forEach(id => {
