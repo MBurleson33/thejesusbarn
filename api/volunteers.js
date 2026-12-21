@@ -23,6 +23,9 @@ export default async function handler(req, res) {
     let data;
     try { data = JSON.parse(text); }
     catch { return res.status(502).json({ error: 'The Google Sheet didn’t answer. Is the latest script deployed?' }); }
+    if (!data.error && !Array.isArray(data.volunteers)) {
+      return res.status(502).json({ error: 'The Google Sheet answered, but it’s running an older version of the script. In Apps Script, paste in the latest Code.gs, then Deploy → Manage deployments → Edit → New version → Deploy.' });
+    }
     return res.status(data.error ? 400 : 200).json(data);
   } catch (e) {
     return res.status(502).json({ error: 'Could not reach the Google Sheet.' });
