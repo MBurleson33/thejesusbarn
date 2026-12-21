@@ -53,11 +53,12 @@ This repository contains the full website for The Jesus Barn LLC.
 │   ├── verify.js           # Token verification
 │   ├── donate.js           # Stripe payment intent creation
 │   ├── giving.js           # Stripe giving history for admin
+│   ├── admin.js            # Wall / Needs / Announcement admin actions (via Apps Script)
 │   ├── volunteers.js       # Volunteer signups for admin (via Apps Script)
 │   ├── inventory.js        # Inventory reads/writes (via Apps Script)
 │   └── inventory-auth.js   # Inventory team-password login
 ├── inventory/              # Inventory page (inventory.thejesusbarn.org)
-├── apps-script/            # Inventory + volunteers code for the Apps Script project
+├── apps-script/            # Apps Script backup (Code.gs = full script) + section sources
 ├── images/                 # Logo, barn photos, OG image
 ├── 404.html                # Custom not found page
 ├── privacy-policy.html     # Privacy policy

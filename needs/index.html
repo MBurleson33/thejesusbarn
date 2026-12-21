@@ -764,6 +764,10 @@
     el.style.color = len > max * 0.9 ? '#ff0000' : '#aaa';
   }
 
+  function needsEsc(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
   function needsTruncate(text, limit) {
     if (text.length <= limit) return { short: text, truncated: false };
     return { short: text.slice(0, limit).trimEnd() + '…', truncated: true };
@@ -789,12 +793,12 @@
         <div class="need-item${met ? ' met' : ''}">
           <div class="need-item-left">
             <p class="need-item-name">
-              ${n.firstName}
+              ${needsEsc(n.firstName)}
               ${met ? '<span class="need-item-met-badge">Need Met ✓</span>' : ''}
             </p>
-            <p class="need-item-desc">${n.description}</p>
-            ${n.situation ? `<p class="need-item-situation">${sit.short}</p>` : ''}
-            ${n.prayer ? `<p class="need-item-prayer">"${n.prayer}"</p>` : ''}
+            <p class="need-item-desc">${needsEsc(n.description)}</p>
+            ${n.situation ? `<p class="need-item-situation">${needsEsc(sit.short)}</p>` : ''}
+            ${n.prayer ? `<p class="need-item-prayer">"${needsEsc(n.prayer)}"</p>` : ''}
           </div>
           ${!met ? `<div class="need-item-help"><a href="mailto:hello@thejesusbarn.org?subject=${subject}">I can help →</a></div>` : ''}
         </div>`;

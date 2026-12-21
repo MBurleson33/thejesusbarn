@@ -324,6 +324,11 @@ footer { background: #141414; padding: 64px 48px 32px; border-top: 1px solid rgb
 .jb-wall-item-msg a { color: inherit; }
 .jb-vol-legacy { margin-top: 28px; }
 .jb-vol-legacy summary { font-family: 'Lato', sans-serif; font-size: 0.72rem; color: var(--mid-grey); cursor: pointer; margin-bottom: 12px; }
+.jb-confirm { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 10050; align-items: center; justify-content: center; padding: 20px; }
+.jb-confirm.open { display: flex; }
+.jb-confirm-box { background: var(--white); max-width: 420px; width: 100%; padding: 32px 28px 24px; border-radius: 2px; }
+.jb-confirm-msg { font-family: 'Lato', sans-serif; font-size: 0.88rem; color: var(--dark-grey); line-height: 1.6; margin: -8px 0 22px; word-break: break-word; }
+.jb-confirm-actions { display: flex; gap: 10px; justify-content: flex-end; }
 .jb-empty-state { font-family: 'Playfair Display', serif; font-style: italic; color: var(--mid-grey); padding: 24px 0; }
 
 /* ── MOBILE ── */
@@ -626,11 +631,19 @@ footer { background: #141414; padding: 64px 48px 32px; border-top: 1px solid rgb
   </div>
 </div>
 
+<!-- CONFIRM DIALOG (custom — no browser pop-ups) -->
+<div class="jb-confirm" id="jbConfirm" role="dialog" aria-modal="true">
+  <div class="jb-confirm-box">
+    <p class="jb-login-title" id="jbConfirmTitle"></p>
+    <p class="jb-confirm-msg" id="jbConfirmMsg"></p>
+    <div class="jb-confirm-actions"><button class="jb-btn" id="jbConfirmCancel" style="background:var(--off-white);color:var(--near-black);">Cancel</button><button class="jb-btn jb-btn-danger" id="jbConfirmOk">Delete</button></div>
+  </div>
+</div>
+
 <script src="/site.js"></script>
 <script>
 const JB = {
   SCRIPT_URL       : 'https://script.google.com/macros/s/AKfycbycmcGiPFA0Pfj0w1G8QVWeR_UpOmu2DNhpY8TXMQigL8-HJPHjDi7E0mdRVw4FXoMusQ/exec',
-  WALL_URL         : 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQFmaX_W16oQbNcqNjjTxjGCT-sCRO-g-BlRgxtS4TOrfkoybpt0Xi7fxrMQTAl5uXvdEHfU3gHqn3S/pub?gid=79572446&single=true&output=csv',
   ANNOUNCEMENT_URL : 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQFmaX_W16oQbNcqNjjTxjGCT-sCRO-g-BlRgxtS4TOrfkoybpt0Xi7fxrMQTAl5uXvdEHfU3gHqn3S/pub?gid=124696312&single=true&output=csv',
   SECRET           : 'jbadmin'
 };
@@ -674,8 +687,10 @@ async function loadAnnouncement(){
 function renderAnnouncement(){
   const el=document.getElementById('jbAnnouncement'),txt=document.getElementById('jbAnnouncementText');
   if(!jbAnn.active||!jbAnn.text){el.classList.remove('visible');document.body.classList.remove('has-announcement');return;}
-  let html=jbAnn.text;
-  if(jbAnn.linkLabel&&jbAnn.linkTarget)html+=` <a href="${jbAnn.linkTarget}" style="color:#1A1410;font-weight:700;text-decoration:underline;margin-left:8px;">${jbAnn.linkLabel}</a>`;
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const safeLink=/^(\/|#|https?:\/\/|mailto:|tel:)/i.test(jbAnn.linkTarget||'');
+  let html=esc(jbAnn.text);
+  if(jbAnn.linkLabel&&jbAnn.linkTarget&&safeLink)html+=` <a href="${esc(jbAnn.linkTarget)}" style="color:#1A1410;font-weight:700;text-decoration:underline;margin-left:8px;">${esc(jbAnn.linkLabel)}</a>`;
   txt.innerHTML=html;el.classList.add('visible');document.body.classList.add('has-announcement');
 }
 function jbDismissAnnouncement(){localStorage.setItem('jbAnnDismissed',jbAnn.text);document.getElementById('jbAnnouncement').classList.remove('visible');document.body.classList.remove('has-announcement');}
@@ -694,7 +709,7 @@ async function submitContact(){
     await fetch(JB.SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet:'contact',name,email,message:msg})});
     status.className='contact-status success';status.textContent="Thank you! We'll be in touch soon.";
     ['ctName','ctEmail','ctMsg'].forEach(id=>document.getElementById(id).value='');
-  }catch(e){status.className='contact-status error';status.textContent='Something went wrong. Email hello@thejesusbarn.org directly.';}
+  }catch(e){/* banner is optional — stay quiet if it can't load */}
 }
 
 // ── ADMIN ──
@@ -733,7 +748,7 @@ async function loadGivingAdmin(){
   try{const res=await fetch('/api/giving',{headers:{Authorization:'Bearer '+jbToken}});const data=await res.json();if(data.error)throw new Error(data.error);jbGivingData=data.donations||[];document.getElementById('givingBarnTotal').textContent='$'+(data.barnTotal||0).toLocaleString('en-US',{minimumFractionDigits:2});document.getElementById('givingBarnCount').textContent=(data.barnCount||0)+' donation'+(data.barnCount!==1?'s':'');document.getElementById('givingNeedTotal').textContent='$'+(data.needTotal||0).toLocaleString('en-US',{minimumFractionDigits:2});document.getElementById('givingNeedCount').textContent=(data.needCount||0)+' donation'+(data.needCount!==1?'s':'');jbRenderGivingAdmin();}catch(e){el.innerHTML='<p class="jb-empty-state">Could not load. Check Stripe key.</p>';}
 }
 function jbFilterGiving(f,btn){jbGivingFilter=f;document.querySelectorAll('#jbPane-giving .jb-filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');jbRenderGivingAdmin();}
-function jbRenderGivingAdmin(){const c=document.getElementById('jbGivingItems');const f=jbGivingFilter==='all'?jbGivingData:jbGivingData.filter(d=>jbGivingFilter==='blessing'?(d.designation==='blessing'||d.designation==='need'):d.designation==='barn');if(!f.length){c.innerHTML='<p class="jb-empty-state">No donations found.</p>';return;}c.innerHTML=f.map(d=>`<div class="jb-wall-item"><div class="jb-wall-item-name">${d.name} <span class="jb-wall-badge ${d.designation==='blessing'||d.designation==='need'?'pending':'approved'}">${d.designation==='blessing'||d.designation==='need'?'BLESSing':'Barn'}</span>${d.recurring?' <span class="jb-wall-badge" style="background:#e8e8e8;color:#555;">Monthly</span>':''}</div><p class="jb-wall-item-msg" style="font-size:1.1rem;font-weight:700;color:var(--near-black);">$${d.amount.toFixed(2)}</p><p class="jb-wall-item-msg">${d.email} · ${d.date}</p></div>`).join('');}
+function jbRenderGivingAdmin(){const c=document.getElementById('jbGivingItems');const f=jbGivingFilter==='all'?jbGivingData:jbGivingData.filter(d=>jbGivingFilter==='blessing'?(d.designation==='blessing'||d.designation==='need'):d.designation==='barn');if(!f.length){c.innerHTML='<p class="jb-empty-state">No donations found.</p>';return;}c.innerHTML=f.map(d=>`<div class="jb-wall-item"><div class="jb-wall-item-name">${jbE(d.name)} <span class="jb-wall-badge ${d.designation==='blessing'||d.designation==='need'?'pending':'approved'}">${d.designation==='blessing'||d.designation==='need'?'BLESSing':'Barn'}</span>${d.recurring?' <span class="jb-wall-badge" style="background:#e8e8e8;color:#555;">Monthly</span>':''}</div><p class="jb-wall-item-msg" style="font-size:1.1rem;font-weight:700;color:var(--near-black);">$${d.amount.toFixed(2)}</p><p class="jb-wall-item-msg">${jbE(d.email)} · ${jbE(d.date)}</p></div>`).join('');}
 // ── VOLUNTEERS (admin only, via /api/volunteers — never published) ──
 let jbVols=[],jbVolLegacy=[],jbVolOpen={};
 const jbE=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -770,26 +785,47 @@ function jbRenderVolunteers(){
   const lg=document.getElementById('jbVolLegacy');
   lg.innerHTML=jbVolLegacy.length?`<details class="jb-vol-legacy"><summary>Earlier signups from the old homepage form (${jbVolLegacy.length})</summary>${jbVolLegacy.map(s=>`<div class="jb-wall-item"><div class="jb-wall-item-name">${jbE(s.name)}${s.role?` <span class="jb-wall-badge approved">${jbE(s.role)}</span>`:''}</div><p class="jb-wall-item-msg">${jbE(s.email)}${s.phone?' · '+jbE(s.phone):''}${s.date?' · '+jbE(s.date):''}</p>${s.message?`<p class="jb-wall-item-msg">"${jbE(s.message)}"</p>`:''}</div>`).join('')}</details>`:'';
 }
+// ── ADMIN ACTIONS (via /api/admin — needs the admin login; matched by row id) ──
+async function jbAdm(payload){
+  const res=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+jbToken},body:JSON.stringify(payload)});
+  const data=await res.json().catch(()=>({error:'Something went wrong.'}));
+  if(res.status===401)throw new Error('Your admin session expired. Close this panel and log in again.');
+  if(!res.ok||data.error)throw new Error(data.error||'Something went wrong.');
+  return data;
+}
+function jbConfirm(title,msg,okLabel){
+  return new Promise(resolve=>{
+    const bd=document.getElementById('jbConfirm');
+    document.getElementById('jbConfirmTitle').textContent=title;document.getElementById('jbConfirmMsg').textContent=msg;
+    const ok=document.getElementById('jbConfirmOk'),no=document.getElementById('jbConfirmCancel');ok.textContent=okLabel||'Delete';
+    const done=v=>{bd.classList.remove('open');ok.onclick=no.onclick=bd.onclick=null;document.removeEventListener('keydown',key);resolve(v);};
+    const key=e=>{if(e.key==='Escape')done(false);};
+    ok.onclick=()=>done(true);no.onclick=()=>done(false);bd.onclick=e=>{if(e.target===bd)done(false);};
+    document.addEventListener('keydown',key);bd.classList.add('open');setTimeout(()=>no.focus(),30);
+  });
+}
+function jbFlash(id,msg,ok){const s=document.getElementById(id);if(!s)return;s.className='jb-status '+(ok?'success':'error');s.textContent=msg;clearTimeout(s._t);s._t=setTimeout(()=>{s.className='jb-status';s.textContent='';},ok?2500:6000);}
+
 let jbWallAdmin=[],jbWallFilter='all';
-async function loadWallAdmin(){const el=document.getElementById('jbWallAdminItems');el.innerHTML='<p class="jb-empty-state">Loading...</p>';try{const rows=parseCSV(await(await fetch(JB.WALL_URL+'&t='+Date.now())).text());jbWallAdmin=rows.slice(1).filter(r=>r[0]).map(r=>({name:r[0],location:r[1],message:r[2],status:r[3]||'pending'}));jbRenderWallAdmin();}catch(e){el.innerHTML='<p class="jb-empty-state">Could not load.</p>';}}
+async function loadWallAdmin(){const el=document.getElementById('jbWallAdminItems');el.innerHTML='<p class="jb-empty-state">Loading...</p>';try{jbWallAdmin=(await jbAdm({action:'adm-wall-list'})).posts;jbRenderWallAdmin();}catch(e){el.innerHTML='<p class="jb-empty-state">'+jbE(e.message)+'</p>';}}
 function jbFilterWall(f,btn){jbWallFilter=f;document.querySelectorAll('#jbPane-wall .jb-filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');jbRenderWallAdmin();}
-function jbRenderWallAdmin(){const c=document.getElementById('jbWallAdminItems');const f=jbWallFilter==='all'?jbWallAdmin:jbWallAdmin.filter(w=>w.status===jbWallFilter);if(!f.length){c.innerHTML='<p class="jb-empty-state">No posts found.</p>';return;}c.innerHTML=f.map((w,i)=>`<div class="jb-wall-item"><div class="jb-wall-item-name">${w.name}${w.location?', '+w.location:''} <span class="jb-wall-badge ${w.status}">${w.status}</span></div><p class="jb-wall-item-msg">"${w.message}"</p><div class="jb-wall-actions">${w.status!=='approved'?`<button class="jb-btn jb-btn-primary" onclick="jbApproveWall(${i})">Approve</button>`:''}<button class="jb-btn jb-btn-danger" onclick="jbDeleteWall(${i})">Delete</button></div></div>`).join('');}
-async function jbApproveWall(i){const w=jbWallAdmin[i];w.status='approved';jbRenderWallAdmin();await fetch(JB.SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet:'wall-update',name:w.name,message:w.message,status:'approved'})});}
-async function jbDeleteWall(i){if(!confirm('Delete?'))return;const w=jbWallAdmin[i];await fetch(JB.SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet:'wall-delete',name:w.name,message:w.message})});jbWallAdmin.splice(i,1);jbRenderWallAdmin();}
+function jbRenderWallAdmin(){const c=document.getElementById('jbWallAdminItems');const f=(jbWallFilter==='all'?jbWallAdmin:jbWallAdmin.filter(w=>jbWallFilter==='approved'?(w.status==='approved'||w.status==='featured'):w.status===jbWallFilter)).slice().reverse();if(!f.length){c.innerHTML='<p class="jb-empty-state">No posts found.</p>';return;}c.innerHTML=f.map(w=>`<div class="jb-wall-item"><div class="jb-wall-item-name">${jbE(w.name)}${w.location?', '+jbE(w.location):''} <span class="jb-wall-badge ${w.status==='featured'?'approved':jbE(w.status)}">${jbE(w.status)}</span></div><p class="jb-wall-item-msg">"${jbE(w.message)}"</p><div class="jb-wall-actions">${w.status==='pending'?`<button class="jb-btn jb-btn-primary" data-id="${jbE(w.id)}" onclick="jbWallSet(this,'approved')">Approve</button>`:''}<button class="jb-btn jb-btn-danger" data-id="${jbE(w.id)}" onclick="jbDeleteWall(this)">Delete</button></div></div>`).join('');}
+async function jbWallSet(btn,status){btn.disabled=true;btn.textContent='Saving…';try{jbWallAdmin=(await jbAdm({action:'adm-wall-set',id:btn.dataset.id,status})).posts;jbRenderWallAdmin();jbFlash('jbWallStatus','Approved — it’s on the wall now.',true);}catch(e){jbFlash('jbWallStatus',e.message);btn.disabled=false;btn.textContent='Approve';}}
+async function jbDeleteWall(btn){const w=jbWallAdmin.find(x=>x.id===btn.dataset.id);if(!w||!await jbConfirm('Delete this post?',`“${w.message.slice(0,140)}${w.message.length>140?'…':''}” — ${w.name}. This can’t be undone.`))return;btn.disabled=true;try{jbWallAdmin=(await jbAdm({action:'adm-wall-delete',id:w.id})).posts;jbRenderWallAdmin();jbFlash('jbWallStatus','Deleted.',true);}catch(e){jbFlash('jbWallStatus',e.message);btn.disabled=false;}}
+
 let jbNeedsWall=[],jbNeedsWallFilter='all';
-async function loadNeedsWallAdmin(){const el=document.getElementById('jbNeedsWallItems');el.innerHTML='<p class="jb-empty-state">Loading...</p>';try{const res=await fetch(JB.SCRIPT_URL+'?action=needs-wall-all&t='+Date.now());const data=await res.json();jbNeedsWall=data.entries||[];jbRenderNeedsWallAdmin();}catch(e){el.innerHTML='<p class="jb-empty-state">Could not load.</p>';}}
+async function loadNeedsWallAdmin(){const el=document.getElementById('jbNeedsWallItems');el.innerHTML='<p class="jb-empty-state">Loading...</p>';try{jbNeedsWall=(await jbAdm({action:'adm-needs-list'})).entries;jbRenderNeedsWallAdmin();}catch(e){el.innerHTML='<p class="jb-empty-state">'+jbE(e.message)+'</p>';}}
 function jbFilterNeedsWall(f,btn){jbNeedsWallFilter=f;document.querySelectorAll('#jbPane-needswall .jb-filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');jbRenderNeedsWallAdmin();}
-function jbRenderNeedsWallAdmin(){const c=document.getElementById('jbNeedsWallItems');const f=jbNeedsWallFilter==='all'?jbNeedsWall:jbNeedsWall.filter(e=>e.status===jbNeedsWallFilter);if(!f.length){c.innerHTML='<p class="jb-empty-state">No nominations found.</p>';return;}c.innerHTML=f.map((e,i)=>`<div class="jb-wall-item"><div class="jb-wall-item-name">${e.firstName||e.name||'—'} ${e.lastName||''} <span class="jb-wall-badge ${e.status}">${e.status}</span></div>${e.submitter?`<p class="jb-wall-item-msg" style="font-size:0.7rem;color:var(--mid-grey);">Submitted by: ${e.submitter}${e.submitterPhone?' · '+e.submitterPhone:''}${e.submitterEmail?' · '+e.submitterEmail:''}</p>`:''}<p class="jb-wall-item-msg"><strong>Description:</strong> ${e.description||e.name||'—'}</p><p class="jb-wall-item-msg"><strong>Situation:</strong> ${e.situation||'—'}</p>${e.prayer?`<p class="jb-wall-item-msg" style="font-style:italic;">"${e.prayer}"</p>`:''}<div class="jb-wall-actions">${e.status!=='approved'?`<button class="jb-btn jb-btn-primary" onclick="jbApproveNeedsWall(${i})">Approve</button>`:''} ${e.status!=='met'?`<button class="jb-btn" style="background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7;" onclick="jbMarkNeedMet(${i})">Mark Met</button>`:''} <button class="jb-btn jb-btn-danger" onclick="jbDeleteNeedsWall(${i})">Delete</button></div></div>`).join('');}
-async function jbApproveNeedsWall(i){const e=jbNeedsWall[i];e.status='approved';jbRenderNeedsWallAdmin();await fetch(JB.SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'needs-wall-update',name:e.firstName||e.name,description:e.description,status:'approved'})});}
-async function jbMarkNeedMet(i){const e=jbNeedsWall[i];e.status='met';jbRenderNeedsWallAdmin();await fetch(JB.SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'needs-wall-update',name:e.firstName||e.name,description:e.description,status:'met'})});}
-async function jbDeleteNeedsWall(i){if(!confirm('Delete?'))return;const e=jbNeedsWall[i];await fetch(JB.SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'needs-wall-delete',name:e.firstName||e.name,description:e.description})});jbNeedsWall.splice(i,1);jbRenderNeedsWallAdmin();}
+function jbRenderNeedsWallAdmin(){const c=document.getElementById('jbNeedsWallItems');const f=(jbNeedsWallFilter==='all'?jbNeedsWall:jbNeedsWall.filter(e=>e.status===jbNeedsWallFilter)).slice().reverse();if(!f.length){c.innerHTML='<p class="jb-empty-state">No nominations found.</p>';return;}c.innerHTML=f.map(e=>{const id=jbE(e.id),their=[e.theirPhone,e.theirEmail].filter(Boolean).map(jbE).join(' · ');return `<div class="jb-wall-item"><div class="jb-wall-item-name">${jbE(e.firstName||'—')} ${jbE(e.lastName||'')} <span class="jb-wall-badge ${jbE(e.status)}">${jbE(e.status)}</span></div>${their?`<p class="jb-wall-item-msg" style="font-size:0.7rem;color:var(--mid-grey);">Their contact: ${their}</p>`:''}${e.submitter?`<p class="jb-wall-item-msg" style="font-size:0.7rem;color:var(--mid-grey);">Submitted by: ${jbE(e.submitter)}${e.submitterPhone?' · '+jbE(e.submitterPhone):''}${e.submitterEmail?' · '+jbE(e.submitterEmail):''}</p>`:''}<p class="jb-wall-item-msg"><strong>Description:</strong> ${jbE(e.description||'—')}</p><p class="jb-wall-item-msg"><strong>Situation:</strong> ${jbE(e.situation||'—')}</p>${e.prayer?`<p class="jb-wall-item-msg" style="font-style:italic;">"${jbE(e.prayer)}"</p>`:''}<div class="jb-wall-actions">${e.status==='pending'?`<button class="jb-btn jb-btn-primary" data-id="${id}" onclick="jbNeedsSet(this,'approved')">Approve</button>`:''} ${e.status!=='met'?`<button class="jb-btn" style="background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7;" data-id="${id}" onclick="jbNeedsSet(this,'met')">Mark Met</button>`:''} <button class="jb-btn jb-btn-danger" data-id="${id}" onclick="jbDeleteNeedsWall(this)">Delete</button></div></div>`;}).join('');}
+async function jbNeedsSet(btn,status){const label=btn.textContent;btn.disabled=true;btn.textContent='Saving…';try{jbNeedsWall=(await jbAdm({action:'adm-needs-set',id:btn.dataset.id,status})).entries;jbRenderNeedsWallAdmin();jbFlash('jbNeedsWallStatus',status==='met'?'Marked as met. Praise God!':'Approved — it’s on the BLESSing Fund page now.',true);}catch(e){jbFlash('jbNeedsWallStatus',e.message);btn.disabled=false;btn.textContent=label;}}
+async function jbDeleteNeedsWall(btn){const e=jbNeedsWall.find(x=>x.id===btn.dataset.id);if(!e||!await jbConfirm('Delete this nomination?',`${e.firstName||''} ${e.lastName||''} — “${(e.description||'').slice(0,120)}”. This can’t be undone.`))return;btn.disabled=true;try{jbNeedsWall=(await jbAdm({action:'adm-needs-delete',id:e.id})).entries;jbRenderNeedsWallAdmin();jbFlash('jbNeedsWallStatus','Deleted.',true);}catch(err){jbFlash('jbNeedsWallStatus',err.message);btn.disabled=false;}}
 function jbPopulateAnnouncementPane(){document.getElementById('jbAnnText').value=jbAnn.text||'';document.getElementById('jbAnnLabel').value=jbAnn.linkLabel||'';document.getElementById('jbAnnTarget').value=jbAnn.linkTarget||'';document.getElementById('jbAnnActive').checked=jbAnn.active;}
 async function jbSaveAnnouncement(){
   const text=document.getElementById('jbAnnText').value.trim(),label=document.getElementById('jbAnnLabel').value.trim(),target=document.getElementById('jbAnnTarget').value.trim(),active=document.getElementById('jbAnnActive').checked;
   const status=document.getElementById('jbAnnStatus');status.className='jb-status';status.textContent='Saving...';
-  try{await fetch(JB.SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet:'announcement',text,active:active.toString(),linkLabel:label,linkTarget:target})});jbAnn={text,active,linkLabel:label,linkTarget:target};renderAnnouncement();status.className='jb-status success';status.textContent='Saved!';}
-  catch(e){status.className='jb-status error';status.textContent='Error.';}
-  setTimeout(()=>{status.className='jb-status';},3000);
+  if(target&&!/^(\/|#|https?:\/\/|mailto:|tel:)/i.test(target)){jbFlash('jbAnnStatus','Link Target should start with /, #, https://, mailto: or tel:');return;}
+  try{await jbAdm({action:'adm-announce-save',announcement:{text,active,linkLabel:label,linkTarget:target}});jbAnn={text,active,linkLabel:label,linkTarget:target};renderAnnouncement();jbFlash('jbAnnStatus','Saved!',true);}
+  catch(e){jbFlash('jbAnnStatus',e.message);}
 }
 
 loadAnnouncement();

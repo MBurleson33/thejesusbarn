@@ -12,16 +12,9 @@ function doGet(e) {
     return ContentService.createTextOutput(JSON.stringify({ entries })).setMimeType(ContentService.MimeType.JSON);
   }
 
-  if (action === 'needs-wall-all') {
-    const sheet = ss.getSheetByName('needswall');
-    if (!sheet) return ContentService.createTextOutput(JSON.stringify({ entries: [] })).setMimeType(ContentService.MimeType.JSON);
-    const rows = sheet.getDataRange().getValues();
-    const entries = rows.slice(1).map(r => ({
-      firstName: r[0], description: r[1], situation: r[2], prayer: r[3], status: r[4],
-      submitter: r[5] || '', submitterPhone: r[6] || '', submitterEmail: r[7] || '',
-      lastName: r[8] || '', theirPhone: r[9] || '', theirEmail: r[10] || ''
-    }));
-    return ContentService.createTextOutput(JSON.stringify({ entries })).setMimeType(ContentService.MimeType.JSON);
+  // Public wall: approved/featured posts only (pending posts stay private)
+  if (action === 'wall') {
+    return ContentService.createTextOutput(JSON.stringify({ posts: wallPublic_() })).setMimeType(ContentService.MimeType.JSON);
   }
 
   return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
@@ -32,11 +25,15 @@ function doPost(e) {
   // ── PRIVATE ROUTES (site server only, key-checked) ── see bottom of file
   var inv = inventoryRoute(e); if (inv) return inv;   // inventory.thejesusbarn.org
   var vol = volunteersRoute(e); if (vol) return vol;  // admin panel → Volunteers tab
+  var adm = adminRoute(e); if (adm) return adm;        // admin panel → Wall, Needs, Announcement
 
   try {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const data = JSON.parse(e.postData.contents);
   const NOTIFY_EMAIL = 'hello@thejesusbarn.org';
+  // H = the same fields, HTML-escaped, for use inside email bodies only (sheets get the raw text)
+  const H = {};
+  Object.keys(data).forEach(k => { H[k] = String(data[k] == null ? '' : data[k]).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); });
   console.log('doPost action: ' + (data.action || data.sheet || 'unknown'));
 
   // ── VOLUNTEER ──
@@ -96,37 +93,37 @@ function doPost(e) {
           <div style="padding:28px 32px;background:#ffffff;border-bottom:3px solid #f5f5f5;">
             <p style="font-family:Arial,sans-serif;font-size:0.7rem;letter-spacing:2px;text-transform:uppercase;color:#888;margin:0 0 16px;">Contact</p>
             <table style="width:100%;border-collapse:collapse;">
-              ${row('Name', data.name)}
-              ${row('Phone', data.phone)}
-              ${row('Email', `<a href="mailto:${data.email}" style="color:#1c1c1c;">${data.email}</a>`)}
-              ${data.address ? row('Address', [data.address, data.city, data.zip].filter(Boolean).join(', ')) : ''}
-              ${row('Contact Pref.', data.contactPref)}
-              ${data.bestTime ? row('Best Time', data.bestTime) : ''}
+              ${row('Name', H.name)}
+              ${row('Phone', H.phone)}
+              ${row('Email', `<a href="mailto:${H.email}" style="color:#1c1c1c;">${H.email}</a>`)}
+              ${H.address ? row('Address', [H.address, H.city, H.zip].filter(Boolean).join(', ')) : ''}
+              ${row('Contact Pref.', H.contactPref)}
+              ${H.bestTime ? row('Best Time', H.bestTime) : ''}
             </table>
           </div>
 
           <div style="padding:28px 32px;background:#ffffff;margin-top:8px;border-bottom:3px solid #f5f5f5;">
             <p style="font-family:Arial,sans-serif;font-size:0.7rem;letter-spacing:2px;text-transform:uppercase;color:#888;margin:0 0 16px;">Their Story</p>
             <table style="width:100%;border-collapse:collapse;">
-              ${data.story ? row('Jesus Story', data.story) : ''}
-              ${data.church ? row('Church', data.church) : ''}
-              ${data.scripture ? row('Fav. Scripture', data.scripture) : ''}
-              ${data.why ? row('Why Volunteer', data.why) : ''}
+              ${H.story ? row('Jesus Story', H.story) : ''}
+              ${H.church ? row('Church', H.church) : ''}
+              ${H.scripture ? row('Fav. Scripture', H.scripture) : ''}
+              ${H.why ? row('Why Volunteer', H.why) : ''}
             </table>
           </div>
 
           <div style="padding:28px 32px;background:#ffffff;margin-top:8px;border-bottom:3px solid #f5f5f5;">
             <p style="font-family:Arial,sans-serif;font-size:0.7rem;letter-spacing:2px;text-transform:uppercase;color:#888;margin:0 0 16px;">Where They Want to Serve</p>
-            ${formatServeAreas(data.serveAreas)}
+            ${formatServeAreas(H.serveAreas)}
           </div>
 
           ${(data.ideas || data.concerns || data.prayer) ? `
           <div style="padding:28px 32px;background:#ffffff;margin-top:8px;">
             <p style="font-family:Arial,sans-serif;font-size:0.7rem;letter-spacing:2px;text-transform:uppercase;color:#888;margin:0 0 16px;">Ideas, Concerns &amp; Prayer</p>
             <table style="width:100%;border-collapse:collapse;">
-              ${data.ideas ? row('Ideas', data.ideas) : ''}
-              ${data.concerns ? row('Concerns', data.concerns) : ''}
-              ${data.prayer ? row('Prayer Request', data.prayer, true) : ''}
+              ${H.ideas ? row('Ideas', H.ideas) : ''}
+              ${H.concerns ? row('Concerns', H.concerns) : ''}
+              ${H.prayer ? row('Prayer Request', H.prayer, true) : ''}
             </table>
           </div>` : ''}
 
@@ -140,28 +137,10 @@ function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
   }
 
-  // ── FUNDING ──
-  if (data.sheet === 'funding') {
-    const sheet = ss.getSheetByName('funding');
-    const rows = sheet.getDataRange().getValues();
-    rows.forEach((row, i) => {
-      if (row[0] === 'goal')         sheet.getRange(i+1, 2).setValue(data.goal);
-      if (row[0] === 'raised')       sheet.getRange(i+1, 2).setValue(data.raised);
-      if (row[0] === 'contributors') sheet.getRange(i+1, 2).setValue(data.contributors);
-    });
-  }
-
-  // ── NEEDS ──
-  if (data.sheet === 'needs') {
-    const sheet = ss.getSheetByName('needs');
-    sheet.clearContents();
-    sheet.getRange(1, 1).setValue('item');
-    sheet.getRange(1, 2).setValue('status');
-    data.needs.forEach((need, i) => {
-      sheet.getRange(i+2, 1).setValue(need.item);
-      sheet.getRange(i+2, 2).setValue(need.status);
-    });
-  }
+  // Admin actions (approve/delete wall posts and nominations, announcement) now live in
+  // adminRoute() at the bottom and need the site's key. The old unauthenticated handlers
+  // (wall-update, wall-delete, needs-wall-update, needs-wall-delete, announcement) and the
+  // unused funding / needs / signup handlers were removed.
 
   // ── WALL SUBMIT ──
   if (data.sheet === 'wall-submit') {
@@ -180,38 +159,15 @@ function doPost(e) {
           <h2 style="font-size:1.4rem;color:#1c1c1c;margin-bottom:4px;">New Wall Submission</h2>
           <p style="font-size:0.85rem;color:#888;margin-bottom:28px;font-style:italic;">Pending your approval — The Jesus Barn Community Wall</p>
           <table style="width:100%;border-collapse:collapse;">
-            <tr><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;width:120px;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Name</td><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${data.name}</td></tr>
-            <tr><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">From</td><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${data.location || '—'}</td></tr>
-            <tr><td style="padding:10px 0;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;vertical-align:top;padding-top:14px;">Message</td><td style="padding:10px 0;padding-top:14px;font-size:1rem;color:#1c1c1c;font-style:italic;">"${data.message}"</td></tr>
+            <tr><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;width:120px;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Name</td><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${H.name}</td></tr>
+            <tr><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">From</td><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${H.location || '—'}</td></tr>
+            <tr><td style="padding:10px 0;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;vertical-align:top;padding-top:14px;">Message</td><td style="padding:10px 0;padding-top:14px;font-size:1rem;color:#1c1c1c;font-style:italic;">"${H.message}"</td></tr>
           </table>
           <p style="margin-top:28px;font-size:0.85rem;color:#555;font-family:Arial,sans-serif;">Visit <a href="https://www.thejesusbarn.org">thejesusbarn.org</a> and type <strong>jbadmin</strong> to approve or delete this submission.</p>
           <p style="margin-top:16px;font-size:0.75rem;color:#aaa;font-family:Arial,sans-serif;">Sent from The Jesus Barn website</p>
         </div>
       `
     });
-  }
-
-  // ── WALL UPDATE ──
-  if (data.sheet === 'wall-update') {
-    const sheet = ss.getSheetByName('wall');
-    const rows = sheet.getDataRange().getValues();
-    rows.forEach((row, i) => {
-      if (i > 0 && row[0] === data.name && row[2] === data.message) {
-        sheet.getRange(i+1, 4).setValue(data.status);
-      }
-    });
-  }
-
-  // ── WALL DELETE ──
-  if (data.sheet === 'wall-delete') {
-    const sheet = ss.getSheetByName('wall');
-    const rows = sheet.getDataRange().getValues();
-    for (let i = rows.length - 1; i >= 1; i--) {
-      if (rows[i][0] === data.name && rows[i][2] === data.message) {
-        sheet.deleteRow(i+1);
-        break;
-      }
-    }
   }
 
   if (data.action === 'needs-wall') {
@@ -239,16 +195,16 @@ function doPost(e) {
           <p style="font-size:0.85rem;color:#888;margin-bottom:28px;font-style:italic;">Pending your approval — The Jesus Barn</p>
           <table style="width:100%;border-collapse:collapse;">
             <tr><td colspan="2" style="padding:8px 0;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;border-bottom:2px solid #e8e8e8;margin-bottom:8px;"><strong>Submitted By</strong></td></tr>
-            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;width:140px;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Name</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${data.submitter || '—'}</td></tr>
-            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Phone</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${data.submitterPhone || '—'}</td></tr>
-            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Email</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${data.submitterEmail || '—'}</td></tr>
+            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;width:140px;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Name</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${H.submitter || '—'}</td></tr>
+            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Phone</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${H.submitterPhone || '—'}</td></tr>
+            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Email</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${H.submitterEmail || '—'}</td></tr>
             <tr><td colspan="2" style="padding:16px 0 8px;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;border-bottom:2px solid #e8e8e8;"><strong>Person in Need</strong></td></tr>
-            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Full Name</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${(data.firstName || '') + ' ' + (data.lastName || '')}</td></tr>
-            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Phone</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${data.theirPhone || '—'}</td></tr>
-            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Email</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${data.theirEmail || '—'}</td></tr>
-            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Description</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${data.description || '—'}</td></tr>
-            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;vertical-align:top;padding-top:14px;">Situation</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;padding-top:14px;font-size:1rem;color:#1c1c1c;">${data.situation || '—'}</td></tr>
-            <tr><td style="padding:8px 0;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;vertical-align:top;padding-top:14px;">Prayer</td><td style="padding:8px 0;padding-top:14px;font-size:1rem;color:#1c1c1c;font-style:italic;">"${data.prayer || '—'}"</td></tr>
+            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Full Name</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${(H.firstName || '') + ' ' + (H.lastName || '')}</td></tr>
+            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Phone</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${H.theirPhone || '—'}</td></tr>
+            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Email</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${H.theirEmail || '—'}</td></tr>
+            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Description</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${H.description || '—'}</td></tr>
+            <tr><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;vertical-align:top;padding-top:14px;">Situation</td><td style="padding:8px 0;border-bottom:1px solid #e8e8e8;padding-top:14px;font-size:1rem;color:#1c1c1c;">${H.situation || '—'}</td></tr>
+            <tr><td style="padding:8px 0;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;vertical-align:top;padding-top:14px;">Prayer</td><td style="padding:8px 0;padding-top:14px;font-size:1rem;color:#1c1c1c;font-style:italic;">"${H.prayer || '—'}"</td></tr>
           </table>
           <p style="margin-top:28px;font-size:0.85rem;color:#555;font-family:Arial,sans-serif;">Visit <a href="https://www.thejesusbarn.org">thejesusbarn.org</a> and type <strong>jbadmin</strong> → Needs Wall tab to approve or delete.</p>
         </div>
@@ -257,65 +213,6 @@ function doPost(e) {
 
     return ContentService.createTextOutput(JSON.stringify({ ok: true }))
       .setMimeType(ContentService.MimeType.JSON);
-  }
-
-  // ── NEEDS WALL UPDATE (approve) ──
-  if (data.action === 'needs-wall-update') {
-    const sheet = ss.getSheetByName('needswall');
-    const rows = sheet.getDataRange().getValues();
-    for (let i = 1; i < rows.length; i++) {
-      if (rows[i][0] === data.name || rows[i][1] === data.description) {
-        sheet.getRange(i + 1, 5).setValue(data.status);
-        break;
-      }
-    }
-    return ContentService.createTextOutput(JSON.stringify({ ok: true }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-
-  // ── NEEDS WALL DELETE ──
-  if (data.action === 'needs-wall-delete') {
-    const sheet = ss.getSheetByName('needswall');
-    const rows = sheet.getDataRange().getValues();
-    for (let i = rows.length - 1; i >= 1; i--) {
-      if (rows[i][0] === data.name || rows[i][1] === data.description) {
-        sheet.deleteRow(i + 1);
-        break;
-      }
-    }
-    return ContentService.createTextOutput(JSON.stringify({ ok: true }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-
-  // ── SIGNUP ──
-  if (data.sheet === 'signup') {
-    const sheet = ss.getSheetByName('signups');
-    const lastRow = Math.max(sheet.getLastRow(), 1);
-    sheet.getRange(lastRow+1, 1).setValue(data.name);
-    sheet.getRange(lastRow+1, 2).setValue(data.email);
-    sheet.getRange(lastRow+1, 3).setValue(data.phone);
-    sheet.getRange(lastRow+1, 4).setValue(data.role);
-    sheet.getRange(lastRow+1, 5).setValue(data.message);
-    sheet.getRange(lastRow+1, 6).setValue(new Date().toLocaleString());
-
-    MailApp.sendEmail({
-      to: NOTIFY_EMAIL,
-      subject: '🌱 New Signup — ' + data.role,
-      htmlBody: `
-        <div style="font-family:Georgia,serif;max-width:600px;margin:0 auto;padding:32px;background:#f5f5f5;">
-          <h2 style="font-size:1.4rem;color:#1c1c1c;margin-bottom:4px;">New Partner Signup</h2>
-          <p style="font-size:0.85rem;color:#888;margin-bottom:28px;font-style:italic;">The Jesus Barn · Piedmont, Oklahoma</p>
-          <table style="width:100%;border-collapse:collapse;">
-            <tr><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;width:120px;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Name</td><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${data.name}</td></tr>
-            <tr><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Role</td><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;font-weight:bold;">${data.role}</td></tr>
-            <tr><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Email</td><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;"><a href="mailto:${data.email}" style="color:#1c1c1c;">${data.email}</a></td></tr>
-            <tr><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Phone</td><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${data.phone || '—'}</td></tr>
-            <tr><td style="padding:10px 0;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;vertical-align:top;padding-top:14px;">Message</td><td style="padding:10px 0;padding-top:14px;font-size:1rem;color:#1c1c1c;font-style:italic;">${data.message || '—'}</td></tr>
-          </table>
-          <p style="margin-top:32px;font-size:0.75rem;color:#aaa;font-family:Arial,sans-serif;">Sent from The Jesus Barn website · <a href="https://www.thejesusbarn.org" style="color:#aaa;">thejesusbarn.org</a></p>
-        </div>
-      `
-    });
   }
 
   // ── CONTACT ──
@@ -335,25 +232,13 @@ function doPost(e) {
           <h2 style="font-size:1.4rem;color:#1c1c1c;margin-bottom:4px;">New Contact Message</h2>
           <p style="font-size:0.85rem;color:#888;margin-bottom:28px;font-style:italic;">The Jesus Barn · Piedmont, Oklahoma</p>
           <table style="width:100%;border-collapse:collapse;">
-            <tr><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;width:120px;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Name</td><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${data.name}</td></tr>
-            <tr><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Email</td><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;"><a href="mailto:${data.email}" style="color:#1c1c1c;">${data.email}</a></td></tr>
-            <tr><td style="padding:10px 0;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;vertical-align:top;padding-top:14px;">Message</td><td style="padding:10px 0;padding-top:14px;font-size:1rem;color:#1c1c1c;">${data.message}</td></tr>
+            <tr><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;width:120px;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Name</td><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;">${H.name}</td></tr>
+            <tr><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;">Email</td><td style="padding:10px 0;border-bottom:1px solid #e8e8e8;font-size:1rem;color:#1c1c1c;"><a href="mailto:${H.email}" style="color:#1c1c1c;">${H.email}</a></td></tr>
+            <tr><td style="padding:10px 0;font-size:0.8rem;color:#888;font-family:Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;vertical-align:top;padding-top:14px;">Message</td><td style="padding:10px 0;padding-top:14px;font-size:1rem;color:#1c1c1c;">${H.message}</td></tr>
           </table>
           <p style="margin-top:32px;font-size:0.75rem;color:#aaa;font-family:Arial,sans-serif;">Sent from The Jesus Barn website · <a href="https://www.thejesusbarn.org" style="color:#aaa;">thejesusbarn.org</a></p>
         </div>
       `
-    });
-  }
-
-  // ── ANNOUNCEMENT ──
-  if (data.sheet === 'announcement') {
-    const sheet = ss.getSheetByName('announcement');
-    const rows = sheet.getDataRange().getValues();
-    rows.forEach((row, i) => {
-      if (row[0] === 'text')        sheet.getRange(i+1, 2).setValue(data.text || '');
-      if (row[0] === 'active')      sheet.getRange(i+1, 2).setValue(data.active);
-      if (row[0] === 'linkLabel')   sheet.getRange(i+1, 2).setValue(data.linkLabel || '');
-      if (row[0] === 'linkTarget')  sheet.getRange(i+1, 2).setValue(data.linkTarget || '');
     });
   }
 
@@ -364,6 +249,120 @@ function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify({ success: false, error: err.toString() }))
       .setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════
+ * ADMIN — wall, needs and announcement actions (key-checked) + public wall feed
+ * ═══════════════════════════════════════════════════════════════════ */
+var ADM_WALL = { tab: 'wall', idCol: 5, statusCol: 4, statuses: ['pending', 'approved', 'featured'] };
+var ADM_NEEDS = { tab: 'needswall', idCol: 12, statusCol: 5, statuses: ['pending', 'approved', 'met'] };
+
+function adminRoute(e) {
+  var body;
+  try { body = JSON.parse(e.postData.contents); } catch (err) { return null; }
+  if (!body || typeof body.action !== 'string' || body.action.indexOf('adm-') !== 0) return null;
+  var out;
+  try { out = admHandle_(body); } catch (err) { out = { error: String(err && err.message || err) }; }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function admHandle_(b) {
+  var key = PropertiesService.getScriptProperties().getProperty('INVENTORY_KEY');
+  if (!key || b.key !== key) return { error: 'Not authorized' };
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    switch (b.action) {
+      case 'adm-wall-list':     return { posts: admWallList_(ss) };
+      case 'adm-wall-set':      admSetStatus_(ss, ADM_WALL, b.id, b.status); return { posts: admWallList_(ss) };
+      case 'adm-wall-delete':   admDelete_(ss, ADM_WALL, b.id); return { posts: admWallList_(ss) };
+      case 'adm-needs-list':    return { entries: admNeedsList_(ss) };
+      case 'adm-needs-set':     admSetStatus_(ss, ADM_NEEDS, b.id, b.status); return { entries: admNeedsList_(ss) };
+      case 'adm-needs-delete':  admDelete_(ss, ADM_NEEDS, b.id); return { entries: admNeedsList_(ss) };
+      case 'adm-announce-save': admAnnounce_(ss, b.announcement || {}); return { ok: true };
+    }
+    return { error: 'Unknown action' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* Rows with an id; rows missing one get one now. Returns [{ row, id, v: [cells] }]. */
+function admRows_(ss, cfg, hasContent) {
+  var sh = ss.getSheetByName(cfg.tab);
+  if (!sh || sh.getLastRow() < 1) return [];
+  var width = Math.max(sh.getLastColumn(), cfg.idCol);
+  if (!String(sh.getRange(1, cfg.idCol).getDisplayValue()).trim()) sh.getRange(1, cfg.idCol).setValue('id');
+  if (sh.getLastRow() < 2) return [];
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, width).getDisplayValues();
+  var out = [];
+  vals.forEach(function (r, i) {
+    if (!hasContent(r)) return;
+    var id = String(r[cfg.idCol - 1] || '').trim();
+    if (!id) { id = Utilities.getUuid().replace(/-/g, '').slice(0, 10); sh.getRange(i + 2, cfg.idCol).setValue(id); }
+    out.push({ row: i + 2, id: id, v: r });
+  });
+  return out;
+}
+
+function admFind_(ss, cfg, id) {
+  id = String(id || '');
+  if (!id) throw new Error('Missing id.');
+  var hit = admRows_(ss, cfg, function () { return true; }).filter(function (x) { return x.id === id; })[0];
+  if (!hit) throw new Error('That entry was already removed. Refresh to see the latest.');
+  return hit;
+}
+
+function admSetStatus_(ss, cfg, id, status) {
+  if (cfg.statuses.indexOf(status) < 0) throw new Error('Unknown status.');
+  var hit = admFind_(ss, cfg, id);
+  ss.getSheetByName(cfg.tab).getRange(hit.row, cfg.statusCol).setValue(status);
+}
+
+function admDelete_(ss, cfg, id) {
+  var hit = admFind_(ss, cfg, id);
+  ss.getSheetByName(cfg.tab).deleteRow(hit.row);
+}
+
+function admWallList_(ss) {
+  return admRows_(ss, ADM_WALL, function (r) { return r[0] || r[2]; }).map(function (x) {
+    var r = x.v;
+    return { id: x.id, name: r[0], location: r[1], message: r[2], status: r[3] || 'pending' };
+  });
+}
+
+function admNeedsList_(ss) {
+  return admRows_(ss, ADM_NEEDS, function (r) { return r[0] || r[1]; }).map(function (x) {
+    var r = x.v;
+    return {
+      id: x.id, firstName: r[0], description: r[1], situation: r[2], prayer: r[3], status: r[4] || 'pending',
+      submitter: r[5], submitterPhone: r[6], submitterEmail: r[7], lastName: r[8], theirPhone: r[9], theirEmail: r[10]
+    };
+  });
+}
+
+function admAnnounce_(ss, a) {
+  var sheet = ss.getSheetByName('announcement');
+  if (!sheet) throw new Error('No announcement tab.');
+  var clean = function (v) { var s = String(v == null ? '' : v).slice(0, 500); return /^[=+\-@]/.test(s) ? "'" + s : s; };
+  var rows = sheet.getDataRange().getValues();
+  rows.forEach(function (row, i) {
+    if (row[0] === 'text')       sheet.getRange(i + 1, 2).setValue(clean(a.text));
+    if (row[0] === 'active')     sheet.getRange(i + 1, 2).setValue(a.active ? 'true' : 'false');
+    if (row[0] === 'linkLabel')  sheet.getRange(i + 1, 2).setValue(clean(a.linkLabel));
+    if (row[0] === 'linkTarget') sheet.getRange(i + 1, 2).setValue(clean(a.linkTarget));
+  });
+}
+
+/* Public, read-only: approved and featured wall posts only (used by /wall). */
+function wallPublic_() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('wall');
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getDisplayValues()
+    .filter(function (r) { return r[0] && r[2] && (r[3] === 'approved' || r[3] === 'featured'); })
+    .map(function (r) { return { name: r[0], location: r[1], message: r[2], featured: r[3] === 'featured' }; });
 }
 
 

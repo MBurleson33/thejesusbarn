@@ -306,10 +306,16 @@ function shuffle(arr) {
 
 async function loadWall() {
   try {
-    const res  = await fetch(WALL_CSV + '&t=' + Date.now());
-    const text = await res.text();
-    const rows = parseCSV(text);
-    const approved = rows.slice(1).filter(r => r[0] && r[2] && (r[3] === 'approved' || r[3] === 'featured'));
+    // Approved/featured posts only, straight from the script (pending posts are never sent).
+    let approved = null;
+    try {
+      const data = await (await fetch(SCRIPT_URL + '?action=wall&t=' + Date.now())).json();
+      if (Array.isArray(data.posts)) approved = data.posts.map(p => [p.name, p.location, p.message, p.featured ? 'featured' : 'approved']);
+    } catch (e) {}
+    if (!approved) { // fallback while an older script version is still deployed
+      const rows = parseCSV(await (await fetch(WALL_CSV + '&t=' + Date.now())).text());
+      approved = rows.slice(1).filter(r => r[0] && r[2] && (r[3] === 'approved' || r[3] === 'featured'));
+    }
     allPosts = shuffle(approved);
     document.getElementById('wallLoading').style.display = 'none';
     if (!allPosts.length) {
@@ -392,7 +398,7 @@ async function submitWall() {
 }
 
 function escHtml(str) {
-  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
 function parseCSV(text) {
