@@ -46,6 +46,7 @@ function invHandle_(b) {
     var log = invTab_(ss, LOG_TAB, LOG_HEAD);
 
     if (b.action === 'inv-save') invSave_(inv, log, b.item || {});
+    else if (b.action === 'inv-bulk') invBulk_(inv, b.items);
     else if (b.action === 'inv-delete') invDelete_(inv, log, String(b.id || ''));
     else if (b.action === 'inv-use') invUse_(inv, log, b.use || {});
     else if (b.action === 'inv-unuse') invRemoveRows_(log, function (r) { return r[0] === String(b.id || ''); });
@@ -122,6 +123,20 @@ function invSave_(inv, log, it) {
   }
   var row = [invId_()].concat(vals).concat([invNow_()]);
   inv.getRange(inv.getLastRow() + 1, 1, 1, row.length).setNumberFormat('@').setValues([row]);
+}
+
+function invBulk_(inv, list) {
+  if (!Array.isArray(list) || !list.length) throw new Error('Nothing to add.');
+  var have = {};
+  invRows_(inv, INV_HEAD.length).forEach(function (r) { have[String(r[1]).trim().toLowerCase()] = true; });
+  var now = invNow_(), rows = [];
+  list.slice(0, 300).forEach(function (it) {
+    var name = invClean_(it && it.name, 120), k = name.replace(/^'/, '').toLowerCase();
+    if (!name || have[k]) return; // skip blanks and items already on the list
+    have[k] = true;
+    rows.push([invId_(), name, invClean_(it.category, 60), invClean_(it.qty, 12) || '1', invClean_(it.location, 120), invClean_(it.notes, 500), now]);
+  });
+  if (rows.length) inv.getRange(inv.getLastRow() + 1, 1, rows.length, INV_HEAD.length).setNumberFormat('@').setValues(rows);
 }
 
 function invDelete_(inv, log, id) {

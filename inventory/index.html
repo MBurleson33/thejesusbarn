@@ -72,6 +72,16 @@ main { max-width: 760px; margin: 0 auto; padding: 20px 16px 120px; }
 .history em { color: var(--mid-grey); font-style: normal; }
 .x { background: none; border: none; color: var(--mid-grey); font-size: 1.1rem; width: 32px; height: 32px; border-radius: 50%; }
 .x:hover { background: var(--off-white); color: #c00; }
+.paste-link { display: inline-block; background: none; border: none; color: var(--dark-grey); font-size: 0.78rem; text-decoration: underline; padding: 2px 2px 12px; }
+.hint { font-size: 0.76rem; color: var(--mid-grey); line-height: 1.5; margin: -6px 0 14px; }
+.preview { border: 1px solid var(--light-grey); border-radius: 2px; max-height: 210px; overflow-y: auto; margin-bottom: 4px; }
+.preview:empty { display: none; }
+.preview-head { position: sticky; top: 0; background: var(--white); font-size: 0.72rem; font-weight: 700; padding: 9px 12px; border-bottom: 1px solid var(--light-grey); }
+.preview-row { display: flex; gap: 10px; align-items: baseline; font-size: 0.82rem; padding: 7px 12px; border-bottom: 1px solid var(--off-white); }
+.preview-row span:first-child { flex: 1; word-break: break-word; }
+.preview-row .q { font-weight: 700; color: var(--dark-grey); white-space: nowrap; }
+.preview-row.skip { color: var(--mid-grey); text-decoration: line-through; }
+.preview-row .why { font-size: 0.7rem; color: var(--mid-grey); white-space: nowrap; }
 .empty { font-family: 'Playfair Display', serif; font-style: italic; color: var(--mid-grey); padding: 36px 4px; text-align: center; line-height: 1.6; }
 
 /* floating add button on phones */
@@ -139,6 +149,7 @@ main { max-width: 760px; margin: 0 auto; padding: 20px 16px 120px; }
       <input class="search" id="search" type="search" placeholder="Search items…" oninput="render()">
       <button class="btn btn-red fab" onclick="openItem()">+ Add Item</button>
     </div>
+    <button class="paste-link" onclick="openBulk()">Have a list? Paste many items at once</button>
     <div class="chips" id="chips"></div>
     <div class="summary" id="summary"></div>
     <div id="list"><p class="empty">Loading…</p></div>
@@ -225,7 +236,7 @@ function render() {
     .filter(i => (cat === 'all' || i.category === cat) && (!q || [i.name, i.category, i.location, i.notes].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => a.name.localeCompare(b.name));
   const el = $('list');
-  if (!data.items.length) { el.innerHTML = '<p class="empty">Nothing on the list yet.<br>Tap <strong>+ Add Item</strong> to add the first thing.</p>'; return; }
+  if (!data.items.length) { el.innerHTML = '<p class="empty">Nothing on the list yet.<br>Tap <strong>+ Add Item</strong>, or <button class="paste-link" style="padding:0" onclick="openBulk()">paste a whole list</button>.</p>'; return; }
   if (!list.length) { el.innerHTML = '<p class="empty">No items match.</p>'; return; }
 
   const week = new Date(); week.setDate(week.getDate() - 7);
@@ -289,7 +300,7 @@ async function submit(btnId, payload, doneMsg) {
 function openItem(id) {
   const it = id ? data.items.find(i => i.id === id) : null;
   fillLists();
-  openDialog(`<h2>${it ? 'Edit Item' : 'Add an Item'}</h2><p class="sub">${it ? esc(it.name) : 'What do we have?'}</p>
+  openDialog(`<h2>${it ? 'Edit Item' : 'Add an Item'}</h2><p class="sub">${it ? esc(it.name) : 'What do we have?'}</p>${it ? '' : '<button class="paste-link" style="margin-top:-8px" onclick="openBulk()">Have a list? Paste many at once →</button>'}
     <div class="field"><label>Item name</label><input id="fName" value="${esc(it?.name)}" placeholder="e.g. Folding tables" maxlength="120"></div>
     <div class="row2">
       <div class="field"><label>How many</label><div class="qty-step"><button type="button" onclick="step(-1)">−</button><input id="fQty" inputmode="numeric" value="${esc(it?.qty || 1)}"><button type="button" onclick="step(1)">+</button></div></div>
@@ -315,6 +326,61 @@ async function deleteItem(id) {
   const it = data.items.find(i => i.id === id); if (!it) return;
   const ok = await confirmDialog('Delete item?', `“${it.name}” and its usage history will be removed for everyone.`, 'Delete', true);
   if (ok) { try { await call({ action: 'inv-delete', id }); toast('Deleted'); } catch (e) { toast(e.message, true); } }
+}
+
+/* ── paste a list ── */
+function parseLine(line) {
+  let s = line.replace(/\u00a0/g, ' ').trim();
+  if (!s) return null;
+  if (s.includes('\t')) { // copied from a spreadsheet: Item, Qty, Category, Location, Notes
+    let [name = '', qty = '', category = '', location = '', notes = ''] = s.split('\t').map(x => x.trim());
+    if (/^\d+$/.test(name) && qty && !/^\d+$/.test(qty)) [name, qty] = [qty, name];
+    if (!name || /^(items?|names?)$/i.test(name)) return null; // skip a header row
+    return { name, qty: /^\d+$/.test(qty) ? qty : '1', category, location, notes };
+  }
+  s = s.replace(/^(?:[-*•·▪◦–]|\d+[.)])\s+/, ''); // bullets or "1." numbering
+  let qty = '1', m;
+  if ((m = s.match(/^(\d+)\s*[x×]?\s+(.+)$/i))) { qty = m[1]; s = m[2]; }              // "12 folding tables", "3x mics"
+  else if ((m = s.match(/^(.+?)\s*(?:[,:\-–(]|\bx|×)?\s*(\d+)\s*\)?$/i)) && m[1].trim()) { qty = m[2]; s = m[1]; } // "tables, 12", "urn x2", "games (15)"
+  s = s.replace(/[\s,:\-–]+$/, '').trim();
+  return s ? { name: s[0].toUpperCase() + s.slice(1), qty, category: '', location: '', notes: '' } : null;
+}
+let bulkRows = [];
+function openBulk() {
+  fillLists();
+  openDialog(`<h2>Paste a List</h2><p class="sub">Add many items at once</p>
+    <div class="field"><label>One item per line</label><textarea id="bText" rows="7" oninput="bulkPreview()" placeholder="Folding tables, 12&#10;Coffee urn x2&#10;15 board games&#10;Extension cords"></textarea></div>
+    <p class="hint">Put a number before or after an item for how many (no number means 1). You can also copy rows straight from a spreadsheet: Item, Qty, Category, Location.</p>
+    <div class="row2">
+      <div class="field"><label>Category for all <i>(optional)</i></label><input id="bCat" list="catList" maxlength="60" oninput="bulkPreview()"></div>
+      <div class="field"><label>Where they’re kept <i>(optional)</i></label><input id="bLoc" list="locList" maxlength="120" oninput="bulkPreview()"></div>
+    </div>
+    <div class="preview" id="bPrev"></div>
+    <div class="err" id="dlgErr"></div>
+    <div class="modal-actions"><button class="btn btn-light" onclick="closeDialog()">Cancel</button>
+      <button class="btn btn-dark" id="bulkBtn" onclick="saveBulk()" disabled>Add Items</button></div>`);
+  setTimeout(() => $('bText').focus(), 60);
+}
+function bulkPreview() {
+  const have = new Set(data.items.map(i => i.name.trim().toLowerCase())), seen = new Set();
+  const cat = $('bCat').value.trim(), loc = $('bLoc').value.trim();
+  bulkRows = $('bText').value.split(/\r?\n/).map(parseLine).filter(Boolean).slice(0, 300).map(r => {
+    const k = r.name.toLowerCase();
+    const why = have.has(k) ? 'already on the list' : seen.has(k) ? 'listed twice' : '';
+    seen.add(k);
+    return { ...r, category: r.category || cat, location: r.location || loc, why };
+  });
+  const add = bulkRows.filter(r => !r.why), skip = bulkRows.length - add.length;
+  const btn = $('bulkBtn');
+  btn.disabled = !add.length;
+  btn.textContent = add.length ? `Add ${add.length} Item${add.length !== 1 ? 's' : ''}` : 'Add Items';
+  $('bPrev').innerHTML = bulkRows.length ? `<div class="preview-head">${add.length} to add${skip ? ` · ${skip} skipped` : ''}</div>` +
+    bulkRows.map(r => `<div class="preview-row${r.why ? ' skip' : ''}"><span>${esc(r.name)}</span>${r.why ? `<span class="why">${r.why}</span>` : `<span class="q">× ${esc(r.qty)}</span>`}</div>`).join('') : '';
+}
+function saveBulk() {
+  const items = bulkRows.filter(r => !r.why).map(({ why, ...r }) => r);
+  if (!items.length) return;
+  submit('bulkBtn', { action: 'inv-bulk', items }, `Added ${items.length} item${items.length !== 1 ? 's' : ''}`);
 }
 
 /* ── log a use ── */

@@ -5,7 +5,7 @@ import { tokenFrom } from './_token.js';
 import { checkInvToken } from './_invtoken.js';
 
 const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbycmcGiPFA0Pfj0w1G8QVWeR_UpOmu2DNhpY8TXMQigL8-HJPHjDi7E0mdRVw4FXoMusQ/exec';
-const ACTIONS = ['inv-list', 'inv-save', 'inv-delete', 'inv-use', 'inv-unuse'];
+const ACTIONS = ['inv-list', 'inv-save', 'inv-delete', 'inv-use', 'inv-unuse', 'inv-bulk'];
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -14,7 +14,7 @@ export default async function handler(req, res) {
   const key = process.env.INVENTORY_KEY;
   if (!key) return res.status(500).json({ error: 'INVENTORY_KEY is not set in Vercel.' });
 
-  const { action, item, id, use } = req.body || {};
+  const { action, item, items, id, use } = req.body || {};
   if (!ACTIONS.includes(action)) return res.status(400).json({ error: 'Unknown action' });
 
   try {
@@ -22,7 +22,7 @@ export default async function handler(req, res) {
     const r = await fetch(process.env.SCRIPT_URL || DEFAULT_SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, item, id, use, key }),
+      body: JSON.stringify({ action, item, items, id, use, key }),
       redirect: 'follow',
     });
     const text = await r.text();
