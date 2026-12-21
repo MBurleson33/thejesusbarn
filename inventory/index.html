@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Inventory · The Jesus Barn</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#141414">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Barn Inventory">
+<link rel="icon" type="image/png" href="/images/The-Jesus-Barn-Logo.png">
+<link rel="apple-touch-icon" href="/images/The-Jesus-Barn-Logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Lato:wght@300;400;700&family=Cinzel:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --near-black: #141414; --dark-grey: #555; --mid-grey: #9a9a9a; --light-grey: #E8E8E8;
+  --off-white: #F5F5F5; --white: #fff; --red: #ff0000; --green: #1a7a3a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { font-family: 'Lato', sans-serif; background: var(--off-white); color: var(--near-black); min-height: 100vh; }
+button { font-family: inherit; cursor: pointer; }
+input, textarea { font-family: inherit; font-size: 16px; } /* 16px stops iPhone zooming in */
+
+/* ── header ── */
+header { background: var(--near-black); color: var(--white); padding: calc(14px + env(safe-area-inset-top)) 20px 14px; position: sticky; top: 0; z-index: 10; }
+.hd-row { max-width: 760px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+.hd-row img { height: 44px; }
+.hd-title { font-family: 'Cinzel', serif; font-size: 0.7rem; letter-spacing: 3px; text-transform: uppercase; flex: 1; line-height: 1.5; }
+.hd-title small { display: block; font-family: 'Lato', sans-serif; letter-spacing: 1px; text-transform: none; color: rgba(255,255,255,0.5); font-size: 0.72rem; }
+.hd-out { background: none; border: 1px solid rgba(255,255,255,0.2); color: rgba(255,255,255,0.6); font-size: 0.6rem; letter-spacing: 1.5px; text-transform: uppercase; padding: 8px 12px; border-radius: 2px; }
+
+main { max-width: 760px; margin: 0 auto; padding: 20px 16px 120px; }
+
+/* ── toolbar ── */
+.toolbar { display: flex; gap: 10px; margin-bottom: 14px; }
+.search { flex: 1; padding: 13px 14px; border: 1px solid var(--light-grey); background: var(--white); border-radius: 2px; outline: none; }
+.search:focus, .field input:focus, .field textarea:focus { border-color: var(--near-black); }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; font-size: 0.72rem; padding: 7px 14px; border: 1px solid var(--light-grey); background: var(--white); color: var(--dark-grey); border-radius: 20px; }
+.chip.active { background: var(--near-black); color: var(--white); border-color: var(--near-black); }
+.summary { font-size: 0.75rem; color: var(--mid-grey); margin: 4px 2px 14px; }
+
+/* ── buttons ── */
+.btn { font-weight: 700; font-size: 0.68rem; letter-spacing: 1.5px; text-transform: uppercase; padding: 13px 20px; border: none; border-radius: 2px; transition: background 0.2s, opacity 0.2s; white-space: nowrap; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn-dark { background: var(--near-black); color: var(--white); }
+.btn-dark:hover:not(:disabled) { background: #333; }
+.btn-red { background: var(--red); color: var(--white); }
+.btn-light { background: var(--white); color: var(--near-black); border: 1px solid var(--light-grey); }
+.btn-danger { background: #fff0f0; color: #c00; border: 1px solid #fcc; }
+.btn-link { background: none; border: none; color: #c00; font-size: 0.72rem; text-decoration: underline; padding: 8px 0; margin-right: auto; }
+
+/* ── item cards ── */
+.card { background: var(--white); border-radius: 2px; padding: 16px 18px; margin-bottom: 10px; border-left: 3px solid var(--light-grey); }
+.card.recent { border-left-color: var(--red); }
+.card-top { display: flex; align-items: baseline; gap: 10px; }
+.card-name { font-family: 'Playfair Display', serif; font-weight: 700; font-size: 1.05rem; flex: 1; word-break: break-word; }
+.qty { font-size: 0.72rem; font-weight: 700; color: var(--dark-grey); background: var(--off-white); padding: 3px 9px; border-radius: 12px; white-space: nowrap; }
+.meta { font-size: 0.8rem; color: var(--dark-grey); margin-top: 4px; font-weight: 300; }
+.notes { font-size: 0.8rem; color: var(--dark-grey); margin-top: 4px; font-style: italic; font-weight: 300; }
+.last { font-size: 0.8rem; margin-top: 10px; color: var(--dark-grey); }
+.last.never { color: var(--mid-grey); }
+.actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.actions .btn { padding: 10px 14px; }
+.history { list-style: none; margin-top: 12px; border-top: 1px solid var(--light-grey); }
+.history li { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; padding: 9px 0; border-bottom: 1px solid var(--off-white); color: var(--dark-grey); }
+.history li span { flex: 1; }
+.history em { color: var(--mid-grey); font-style: normal; }
+.x { background: none; border: none; color: var(--mid-grey); font-size: 1.1rem; width: 32px; height: 32px; border-radius: 50%; }
+.x:hover { background: var(--off-white); color: #c00; }
+.empty { font-family: 'Playfair Display', serif; font-style: italic; color: var(--mid-grey); padding: 36px 4px; text-align: center; line-height: 1.6; }
+
+/* floating add button on phones */
+.fab { position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 20; box-shadow: 0 6px 20px rgba(0,0,0,0.25); padding: 16px 22px; font-size: 0.72rem; }
+@media (min-width: 700px) { .fab { position: static; box-shadow: none; padding: 13px 20px; } }
+
+/* ── login ── */
+.login { max-width: 380px; margin: 12vh auto 0; padding: 0 20px; text-align: center; }
+.login img { height: 110px; margin-bottom: 18px; }
+.login h1 { font-family: 'Cinzel', serif; font-size: 0.75rem; letter-spacing: 4px; text-transform: uppercase; color: var(--dark-grey); font-weight: 600; margin-bottom: 6px; }
+.login p { font-size: 0.82rem; color: var(--mid-grey); margin-bottom: 24px; font-weight: 300; }
+.login input { width: 100%; padding: 14px; border: 1px solid var(--light-grey); border-radius: 2px; margin-bottom: 12px; outline: none; background: var(--white); }
+.login .btn { width: 100%; }
+.err { color: #c00; font-size: 0.78rem; margin: 4px 0 12px; min-height: 1em; }
+
+/* ── dialog (custom, no browser pop-ups) ── */
+.backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; display: none; align-items: flex-end; justify-content: center; }
+.backdrop.open { display: flex; }
+.modal { background: var(--white); width: 100%; max-width: 460px; padding: 26px 22px calc(22px + env(safe-area-inset-bottom)); border-radius: 10px 10px 0 0; max-height: 92vh; overflow-y: auto; animation: up 0.22s ease; }
+@media (min-width: 600px) { .backdrop { align-items: center; } .modal { border-radius: 4px; padding-bottom: 24px; } }
+@keyframes up { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+.modal h2 { font-family: 'Cinzel', serif; font-size: 0.68rem; letter-spacing: 3px; text-transform: uppercase; color: var(--dark-grey); font-weight: 600; margin-bottom: 4px; }
+.modal .sub { font-family: 'Playfair Display', serif; font-size: 1.15rem; font-weight: 700; margin-bottom: 18px; word-break: break-word; }
+.modal .msg { font-size: 0.92rem; color: var(--dark-grey); line-height: 1.6; margin: 8px 0 6px; }
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 0.6rem; letter-spacing: 2px; text-transform: uppercase; color: var(--dark-grey); margin-bottom: 6px; }
+.field label i { text-transform: none; letter-spacing: 0; font-style: normal; color: var(--mid-grey); }
+.field input, .field textarea { width: 100%; padding: 12px 13px; background: var(--off-white); border: 1px solid var(--light-grey); border-radius: 2px; outline: none; color: var(--near-black); }
+.field textarea { resize: vertical; min-height: 70px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.qty-step { display: flex; }
+.qty-step button { width: 44px; border: 1px solid var(--light-grey); background: var(--white); font-size: 1.1rem; }
+.qty-step input { text-align: center; border-left: none; border-right: none; border-radius: 0; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; align-items: center; margin-top: 18px; flex-wrap: wrap; }
+
+/* ── toast ── */
+.toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); background: var(--near-black); color: var(--white); font-size: 0.82rem; padding: 12px 18px; border-radius: 3px; opacity: 0; pointer-events: none; transition: all 0.25s; z-index: 200; max-width: 90vw; text-align: center; }
+.toast.show { opacity: 1; transform: translateX(-50%); }
+.toast.bad { background: #c00; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section class="login" id="loginView" hidden>
+  <img src="/images/The-Jesus-Barn-Logo.png" alt="The Jesus Barn">
+  <h1>Barn Inventory</h1>
+  <p>Enter the team password to see and update what we have.</p>
+  <input type="password" id="pwd" placeholder="Team password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+  <div class="err" id="loginErr"></div>
+  <button class="btn btn-dark" id="loginBtn" onclick="login()">Enter</button>
+</section>
+
+<!-- APP -->
+<div id="appView" hidden>
+  <header>
+    <div class="hd-row">
+      <img src="/images/The-Jesus-Barn-Logo.png" alt="">
+      <div class="hd-title">Inventory<small>The Jesus Barn</small></div>
+      <button class="hd-out" onclick="askSignOut()">Sign out</button>
+    </div>
+  </header>
+  <main>
+    <div class="toolbar">
+      <input class="search" id="search" type="search" placeholder="Search items…" oninput="render()">
+      <button class="btn btn-red fab" onclick="openItem()">+ Add Item</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="summary" id="summary"></div>
+    <div id="list"><p class="empty">Loading…</p></div>
+  </main>
+</div>
+
+<!-- DIALOG -->
+<div class="backdrop" id="backdrop" onclick="if(event.target===this)closeDialog()">
+  <div class="modal" role="dialog" aria-modal="true" id="modal"></div>
+</div>
+<datalist id="catList"></datalist>
+<datalist id="locList"></datalist>
+<datalist id="whoList"></datalist>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const TOKEN_KEY = 'jbInvToken', NAME_KEY = 'jbInvName';
+let token = null;
+let data = { items: [], log: [] };
+let cat = 'all', openHistory = {}, busy = false;
+
+/* ── small helpers ── */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+function recall(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function today() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function nice(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); if (!m) return esc(s);
+  const d = new Date(+m[1], m[2] - 1, +m[3]), t = today();
+  if (s === t) return 'Today';
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+}
+function toast(msg, bad) { const t = $('toast'); t.textContent = msg; t.className = 'toast show' + (bad ? ' bad' : ''); clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', 2600); }
+
+/* ── login ── */
+function show(view) { $('loginView').hidden = view !== 'login'; $('appView').hidden = view !== 'app'; }
+async function login() {
+  const pwd = $('pwd').value, err = $('loginErr'), btn = $('loginBtn');
+  if (!pwd) { err.textContent = 'Please enter the password.'; return; }
+  err.textContent = ''; btn.disabled = true; btn.textContent = 'Checking…';
+  try {
+    const res = await fetch('/api/inventory-auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pwd }) });
+    const d = await res.json().catch(() => ({}));
+    if (d.token) { token = d.token; store(TOKEN_KEY, token); $('pwd').value = ''; show('app'); load(); }
+    else err.textContent = d.error || 'That password didn’t work.';
+  } catch (e) { err.textContent = 'Couldn’t connect. Check your internet and try again.'; }
+  btn.disabled = false; btn.textContent = 'Enter';
+}
+function signOut() { token = null; store(TOKEN_KEY, null); data = { items: [], log: [] }; closeDialog(); show('login'); }
+function askSignOut() { confirmDialog('Sign out?', 'You’ll need the team password to get back in.', 'Sign out', false).then(ok => ok && signOut()); }
+
+/* ── talking to the sheet ── */
+async function call(payload) {
+  const res = await fetch('/api/inventory', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(payload) });
+  if (res.status === 401) { signOut(); throw new Error('Please sign in again.'); }
+  const d = await res.json().catch(() => ({ error: 'Something went wrong.' }));
+  if (!res.ok || d.error) throw new Error(d.error || 'Something went wrong.');
+  data = { items: d.items || [], log: d.log || [] };
+  render();
+  return d;
+}
+async function load() {
+  try { await call({ action: 'inv-list' }); }
+  catch (e) { $('list').innerHTML = `<p class="empty">${esc(e.message)}<br><button class="btn btn-light" style="margin-top:14px" onclick="load()">Try again</button></p>`; }
+}
+
+/* ── list ── */
+function usesOf(id) { return data.log.filter(l => l.itemId === id).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.logged || '').localeCompare(a.logged || '')); }
+function render() {
+  const cats = [...new Set(data.items.map(i => i.category).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  if (cat !== 'all' && !cats.includes(cat)) cat = 'all';
+  $('chips').innerHTML = cats.length ? ['all', ...cats].map(c => `<button class="chip${c === cat ? ' active' : ''}" data-c="${esc(c)}" onclick="cat=this.dataset.c;render()">${c === 'all' ? 'All' : esc(c)}</button>`).join('') : '';
+
+  const month = today().slice(0, 7);
+  const usedMonth = new Set(data.log.filter(l => (l.date || '').startsWith(month)).map(l => l.itemId)).size;
+  $('summary').textContent = data.items.length ? `${data.items.length} item${data.items.length !== 1 ? 's' : ''} · ${usedMonth} used this month` : '';
+
+  const q = $('search').value.trim().toLowerCase();
+  const list = data.items
+    .filter(i => (cat === 'all' || i.category === cat) && (!q || [i.name, i.category, i.location, i.notes].join(' ').toLowerCase().includes(q)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const el = $('list');
+  if (!data.items.length) { el.innerHTML = '<p class="empty">Nothing on the list yet.<br>Tap <strong>+ Add Item</strong> to add the first thing.</p>'; return; }
+  if (!list.length) { el.innerHTML = '<p class="empty">No items match.</p>'; return; }
+
+  const week = new Date(); week.setDate(week.getDate() - 7);
+  el.innerHTML = list.map(i => {
+    const uses = usesOf(i.id), last = uses[0], open = openHistory[i.id] && uses.length, id = esc(i.id);
+    const recent = last && new Date(last.date + 'T12:00') >= week;
+    const meta = [i.category, i.location && 'Kept: ' + i.location].filter(Boolean).map(esc).join(' · ');
+    return `<div class="card${recent ? ' recent' : ''}">
+      <div class="card-top"><div class="card-name">${esc(i.name)}</div><span class="qty">× ${esc(i.qty || 1)}</span></div>
+      ${meta ? `<p class="meta">${meta}</p>` : ''}
+      ${i.notes ? `<p class="notes">${esc(i.notes)}</p>` : ''}
+      <p class="last${last ? '' : ' never'}">${last ? `Last used <strong>${nice(last.date)}</strong>${last.note ? ' — ' + esc(last.note) : ''}${last.by ? ' · ' + esc(last.by) : ''}` : 'Not used yet'}</p>
+      <div class="actions">
+        <button class="btn btn-dark" data-id="${id}" onclick="openUse(this.dataset.id)">✓ We Used This</button>
+        ${uses.length ? `<button class="btn btn-light" data-id="${id}" onclick="openHistory[this.dataset.id]=!openHistory[this.dataset.id];render()">${open ? 'Hide' : 'History'} (${uses.length})</button>` : ''}
+        <button class="btn btn-light" data-id="${id}" onclick="openItem(this.dataset.id)">Edit</button>
+      </div>
+      ${open ? `<ul class="history">${uses.map(u => `<li><span><strong>${nice(u.date)}</strong>${u.note ? ' — ' + esc(u.note) : ''}${u.by ? ` <em>· ${esc(u.by)}</em>` : ''}</span><button class="x" title="Remove this entry" data-id="${esc(u.id)}" onclick="removeUse(this.dataset.id)">×</button></li>`).join('')}</ul>` : ''}
+    </div>`;
+  }).join('');
+}
+
+/* ── dialog ── */
+let onEnter = null;
+function openDialog(html, enter) {
+  $('modal').innerHTML = html; $('backdrop').classList.add('open'); onEnter = enter || null;
+  document.body.style.overflow = 'hidden';
+  const first = $('modal').querySelector('input:not([type=date]),textarea'); if (first && matchMedia('(min-width:700px)').matches) setTimeout(() => first.focus(), 50);
+}
+function closeDialog() { $('backdrop').classList.remove('open'); document.body.style.overflow = ''; onEnter = null; if (window._confirmResolve) { window._confirmResolve(false); window._confirmResolve = null; } }
+document.addEventListener('keydown', e => {
+  if (!$('backdrop').classList.contains('open')) return;
+  if (e.key === 'Escape') closeDialog();
+  if (e.key === 'Enter' && onEnter && e.target.tagName === 'INPUT') { e.preventDefault(); onEnter(); }
+});
+function fillLists() {
+  const uniq = arr => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b)).map(v => `<option value="${esc(v)}">`).join('');
+  $('catList').innerHTML = uniq(data.items.map(i => i.category));
+  $('locList').innerHTML = uniq(data.items.map(i => i.location));
+  $('whoList').innerHTML = uniq(data.log.map(l => l.by));
+}
+function confirmDialog(title, msg, okLabel, danger) {
+  return new Promise(resolve => {
+    openDialog(`<h2>${esc(title)}</h2><p class="msg">${esc(msg)}</p>
+      <div class="modal-actions"><button class="btn btn-light" onclick="closeDialog()">Cancel</button>
+      <button class="btn ${danger ? 'btn-danger' : 'btn-dark'}" id="okBtn">${esc(okLabel)}</button></div>`);
+    window._confirmResolve = resolve;
+    $('okBtn').onclick = () => { window._confirmResolve = null; closeDialog(); resolve(true); };
+  });
+}
+async function submit(btnId, payload, doneMsg) {
+  if (busy) return; busy = true;
+  const btn = $(btnId), label = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  try { await call(payload); closeDialog(); toast(doneMsg); }
+  catch (e) { const err = $('dlgErr'); if (err) err.textContent = e.message; else toast(e.message, true); if (btn) { btn.disabled = false; btn.textContent = label; } }
+  busy = false;
+}
+
+/* ── add / edit item ── */
+function openItem(id) {
+  const it = id ? data.items.find(i => i.id === id) : null;
+  fillLists();
+  openDialog(`<h2>${it ? 'Edit Item' : 'Add an Item'}</h2><p class="sub">${it ? esc(it.name) : 'What do we have?'}</p>
+    <div class="field"><label>Item name</label><input id="fName" value="${esc(it?.name)}" placeholder="e.g. Folding tables" maxlength="120"></div>
+    <div class="row2">
+      <div class="field"><label>How many</label><div class="qty-step"><button type="button" onclick="step(-1)">−</button><input id="fQty" inputmode="numeric" value="${esc(it?.qty || 1)}"><button type="button" onclick="step(1)">+</button></div></div>
+      <div class="field"><label>Category <i>(optional)</i></label><input id="fCat" list="catList" value="${esc(it?.category)}" placeholder="e.g. Kitchen" maxlength="60"></div>
+    </div>
+    <div class="field"><label>Where it’s kept <i>(optional)</i></label><input id="fLoc" list="locList" value="${esc(it?.location)}" placeholder="e.g. Back closet" maxlength="120"></div>
+    <div class="field"><label>Notes <i>(optional)</i></label><textarea id="fNotes" maxlength="500" placeholder="Anything worth knowing">${esc(it?.notes)}</textarea></div>
+    <div class="err" id="dlgErr"></div>
+    <div class="modal-actions">
+      ${it ? `<button class="btn-link" onclick="deleteItem('${esc(it.id)}')">Delete item</button>` : ''}
+      <button class="btn btn-light" onclick="closeDialog()">Cancel</button>
+      <button class="btn btn-dark" id="saveBtn" onclick="saveItem('${it ? esc(it.id) : ''}')">${it ? 'Save' : 'Add Item'}</button>
+    </div>`, () => saveItem(it ? it.id : ''));
+}
+function step(n) { const f = $('fQty'); const v = Math.max(0, (parseInt(f.value, 10) || 0) + n); f.value = v; }
+function saveItem(id) {
+  const name = $('fName').value.trim();
+  if (!name) { $('dlgErr').textContent = 'Please give the item a name.'; $('fName').focus(); return; }
+  const item = { id, name, qty: $('fQty').value.trim() || '1', category: $('fCat').value.trim(), location: $('fLoc').value.trim(), notes: $('fNotes').value.trim() };
+  submit('saveBtn', { action: 'inv-save', item }, id ? 'Saved' : `Added “${name}”`);
+}
+async function deleteItem(id) {
+  const it = data.items.find(i => i.id === id); if (!it) return;
+  const ok = await confirmDialog('Delete item?', `“${it.name}” and its usage history will be removed for everyone.`, 'Delete', true);
+  if (ok) { try { await call({ action: 'inv-delete', id }); toast('Deleted'); } catch (e) { toast(e.message, true); } }
+}
+
+/* ── log a use ── */
+function openUse(id) {
+  const it = data.items.find(i => i.id === id); if (!it) return;
+  fillLists();
+  openDialog(`<h2>We Used This</h2><p class="sub">${esc(it.name)}</p>
+    <div class="field"><label>When</label><input id="uDate" type="date" value="${today()}" max="${today()}"></div>
+    <div class="field"><label>What for <i>(optional)</i></label><input id="uNote" placeholder="e.g. Christmas dinner" maxlength="200"></div>
+    <div class="field"><label>Your name <i>(optional)</i></label><input id="uBy" list="whoList" value="${esc(recall(NAME_KEY) || '')}" placeholder="So others know who to ask" maxlength="80"></div>
+    <div class="err" id="dlgErr"></div>
+    <div class="modal-actions"><button class="btn btn-light" onclick="closeDialog()">Cancel</button>
+      <button class="btn btn-dark" id="useBtn" onclick="saveUse('${esc(it.id)}')">Save</button></div>`, () => saveUse(it.id));
+}
+function saveUse(itemId) {
+  const by = $('uBy').value.trim();
+  if (by) store(NAME_KEY, by);
+  submit('useBtn', { action: 'inv-use', use: { itemId, date: $('uDate').value || today(), note: $('uNote').value.trim(), by } }, 'Logged — thank you!');
+}
+async function removeUse(id) {
+  const ok = await confirmDialog('Remove this entry?', 'Use this if it was logged by mistake.', 'Remove', true);
+  if (ok) { try { await call({ action: 'inv-unuse', id }); toast('Removed'); } catch (e) { toast(e.message, true); } }
+}
+
+/* ── start ── */
+token = recall(TOKEN_KEY);
+if (token) { show('app'); load(); } else show('login');
+</script>
+</body>
+</html>
