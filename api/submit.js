@@ -69,8 +69,17 @@ export default async function handler(req, res) {
         const name = clean(b.name, 80), email = clean(b.email, 120), message = clean(b.message, 2000);
         if (!name || !EMAIL_RE.test(email) || !message) return bad(res, 'Please add your name, a valid email and a message.');
         await sb('contact_messages', { method: 'POST', body: { name, email, message }, prefer: 'return=minimal' });
-        await notify(`✉️ New Message — ${name}`, card('New contact message', null, [['', [['Name', name], ['Email', email], ['Message', message]]]]),
-          'Reply straight to this person at the email above.');
+        await notify(`✉️ New Message — ${name}`, card('New contact message', null, [['', [['Name', name], ['Email', email], ['Message', message]]]],
+          'Reply straight to this person at the email above.'));
+        break;
+      }
+      case 'deletion': { // account / data deletion request (thejesusbarn.org/delete-account)
+        const name = clean(b.name, 80), email = clean(b.email, 120), details = clean(b.details, 1000);
+        const scope = { account: 'Delete my whole account and its data', 'account+posts': 'Delete my account and remove my wall posts and prayer requests', data: 'Delete some of my data, keep my account' }[b.scope];
+        if (!name || !EMAIL_RE.test(email) || !scope) return bad(res, 'Please add your name and a valid email.');
+        await sb('contact_messages', { method: 'POST', body: { name, email, message: `DELETION REQUEST: ${scope}${details ? '\n\n' + details : ''}` }, prefer: 'return=minimal' });
+        await notify(`🗑️ Deletion request — ${name}`, card('Account / data deletion request', 'Please complete within 30 days and reply to the person.', [['', [['Name', name], ['Email', email], ['Request', scope], ['Details', details || '—']]]],
+          'To delete an app account: Supabase → Authentication → Users → find the email → Delete user.'));
         break;
       }
       default: return bad(res, 'Unknown form.');

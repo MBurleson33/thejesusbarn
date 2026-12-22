@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Delete your account or data — The Jesus Barn</title>
+<meta name="description" content="How to delete your Jesus Barn app account or ask us to delete your information.">
+<link rel="canonical" href="https://thejesusbarn.org/delete-account">
+<link rel="icon" type="image/png" href="/images/The-Jesus-Barn-Logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=Lato:wght@300;400;700&family=Cinzel:wght@400&display=swap" rel="stylesheet">
+<style>
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 20px; scroll-behavior: smooth; }
+
+  :root {
+    --white:      #FFFFFF;
+    --off-white:  #F5F5F5;
+    --light-grey: #E8E8E8;
+    --mid-grey:   #AAAAAA;
+    --dark-grey:  #555555;
+    --near-black: #1C1C1C;
+    --black:      #0A0A0A;
+  }
+
+  body {
+    font-family: 'Lato', sans-serif;
+    background: var(--white);
+    color: var(--near-black);
+  }
+
+  /* ── HEADER ── */
+  .pp-header {
+    background: var(--black);
+    padding: 48px 48px 52px;
+    text-align: center;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .pp-logo {
+    display: inline-block;
+    margin-bottom: 28px;
+  }
+
+  .pp-logo img {
+    height: 80px;
+    width: auto;
+    filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5));
+  }
+
+  .pp-eyebrow {
+    font-family: 'Cinzel', serif;
+    font-size: 0.62rem;
+    letter-spacing: 4px;
+    color: var(--mid-grey);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .pp-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    font-weight: 700;
+    color: var(--white);
+    margin-bottom: 12px;
+  }
+
+  .pp-updated {
+    font-family: 'Lato', sans-serif;
+    font-size: 0.7rem;
+    letter-spacing: 1px;
+    color: rgba(255,255,255,0.25);
+  }
+
+  /* ── LAYOUT ── */
+  .pp-layout {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 72px 48px;
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 80px;
+    align-items: start;
+  }
+
+  /* ── SIDEBAR NAV ── */
+  .pp-nav {
+    position: sticky;
+    top: 32px;
+  }
+
+  .pp-nav-title {
+    font-family: 'Cinzel', serif;
+    font-size: 0.58rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--mid-grey);
+    margin-bottom: 16px;
+  }
+
+  .pp-nav ul {
+    list-style: none;
+    border-left: 1px solid var(--light-grey);
+  }
+
+  .pp-nav li a {
+    display: block;
+    padding: 8px 0 8px 16px;
+    font-family: 'Lato', sans-serif;
+    font-size: 0.75rem;
+    color: var(--mid-grey);
+    text-decoration: none;
+    letter-spacing: 0.5px;
+    transition: color 0.2s, border-color 0.2s;
+    border-left: 2px solid transparent;
+    margin-left: -1px;
+  }
+
+  .pp-nav li a:hover {
+    color: var(--near-black);
+    border-left-color: var(--near-black);
+  }
+
+  /* ── CONTENT ── */
+  .pp-content {}
+
+  .pp-section {
+    margin-bottom: 56px;
+    padding-bottom: 56px;
+    border-bottom: 1px solid var(--light-grey);
+  }
+
+  .pp-section:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .pp-section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--near-black);
+    margin-bottom: 20px;
+    scroll-margin-top: 32px;
+  }
+
+  .pp-section-sub {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-size: 1rem;
+    color: var(--near-black);
+    margin: 28px 0 12px;
+  }
+
+  .pp-text {
+    font-family: 'Lato', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 300;
+    color: var(--dark-grey);
+    line-height: 1.9;
+    margin-bottom: 16px;
+  }
+
+  .pp-text:last-child { margin-bottom: 0; }
+
+  .pp-list {
+    list-style: none;
+    margin: 12px 0 16px;
+  }
+
+  .pp-list li {
+    font-family: 'Lato', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 300;
+    color: var(--dark-grey);
+    line-height: 1.8;
+    padding: 6px 0 6px 20px;
+    position: relative;
+    border-bottom: 1px solid var(--light-grey);
+  }
+
+  .pp-list li:last-child { border-bottom: none; }
+
+  .pp-list li::before {
+    content: '—';
+    position: absolute;
+    left: 0;
+    color: var(--mid-grey);
+    font-size: 0.8rem;
+  }
+
+  .pp-highlight {
+    background: var(--off-white);
+    border-left: 3px solid var(--near-black);
+    padding: 20px 24px;
+    border-radius: 2px;
+    margin: 20px 0;
+  }
+
+  .pp-highlight p {
+    font-family: 'Lato', sans-serif;
+    font-size: 0.88rem;
+    font-weight: 400;
+    color: var(--near-black);
+    line-height: 1.8;
+  }
+
+  .pp-link {
+    color: var(--near-black);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    transition: opacity 0.2s;
+  }
+
+  .pp-link:hover { opacity: 0.6; }
+
+  /* ── CONTACT BOX ── */
+  .pp-contact-box {
+    background: var(--near-black);
+    padding: 32px 36px;
+    border-radius: 2px;
+    margin-top: 24px;
+  }
+
+  .pp-contact-box p {
+    font-family: 'Lato', sans-serif;
+    font-size: 0.88rem;
+    font-weight: 300;
+    color: rgba(255,255,255,0.6);
+    line-height: 1.8;
+    margin-bottom: 12px;
+  }
+
+  .pp-contact-box p:last-child { margin-bottom: 0; }
+
+  .pp-contact-box a {
+    color: var(--white);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* ── FOOTER ── */
+  .pp-footer {
+    background: var(--black);
+    padding: 40px 48px;
+    text-align: center;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .pp-footer-links {
+    display: flex;
+    gap: 8px 32px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    list-style: none;
+  }
+
+  .pp-footer-links a {
+    font-family: 'Lato', sans-serif;
+    font-size: 0.68rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.3);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  .pp-footer-links a:hover { color: var(--white); }
+
+  .pp-footer-copy {
+    font-family: 'Lato', sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+    color: rgba(255,255,255,0.15);
+  }
+
+  /* ── FOCUS ── */
+  :focus-visible {
+    outline: 2px solid var(--near-black);
+    outline-offset: 3px;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .pp-layout {
+      grid-template-columns: 1fr;
+      gap: 0;
+      padding: 48px 24px;
+    }
+    .pp-nav { display: none; }
+    .pp-header { padding: 40px 24px; }
+    .pp-footer { padding: 32px 24px; }
+  }
+
+</style>
+<style>
+  .da-wrap{max-width:760px;margin:0 auto;padding:64px 24px 80px}
+  .da-steps{counter-reset:s;list-style:none;margin:12px 0 20px}
+  .da-steps li{counter-increment:s;position:relative;padding:10px 0 10px 44px;font-size:.95rem;font-weight:300;color:var(--dark-grey);line-height:1.7;border-bottom:1px solid var(--light-grey)}
+  .da-steps li:last-child{border-bottom:none}
+  .da-steps li::before{content:counter(s);position:absolute;left:0;top:10px;width:28px;height:28px;border-radius:50%;background:var(--near-black);color:#fff;font-size:.7rem;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .da-form{background:var(--off-white);padding:28px;border-radius:2px;margin-top:20px}
+  .da-field{margin-bottom:16px}
+  .da-field > label:not(.da-radio){display:block;font-size:.7rem;letter-spacing:1px;text-transform:uppercase;color:var(--dark-grey);margin-bottom:6px;font-weight:700}
+  .da-field input:not([type=radio]),.da-field textarea{width:100%;padding:12px 14px;border:1px solid var(--light-grey);background:#fff;font-family:'Lato',sans-serif;font-size:.9rem;color:var(--near-black);border-radius:2px}
+  .da-radio{display:flex;text-transform:none;letter-spacing:0;font-weight:400;gap:10px;align-items:flex-start;font-size:.88rem;color:var(--near-black);margin:8px 0;cursor:pointer;line-height:1.5}
+  .da-radio input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:#1C1C1C}
+  .da-btn{background:var(--near-black);color:#fff;border:0;padding:14px 26px;font-family:'Lato',sans-serif;font-size:.72rem;letter-spacing:2px;text-transform:uppercase;font-weight:700;cursor:pointer;border-radius:2px}
+  .da-btn:disabled{opacity:.5;cursor:default}
+  .da-status{margin-top:14px;font-size:.88rem;min-height:1.2em}
+  .da-status.ok{color:#1e7b34}.da-status.err{color:#b3261e}
+  .da-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+  .da-table{width:100%;border-collapse:collapse;margin:12px 0 8px;font-size:.88rem}
+  .da-table th,.da-table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--light-grey);vertical-align:top;color:var(--dark-grey);font-weight:300;line-height:1.6}
+  .da-table th{font-weight:700;color:var(--near-black);font-size:.7rem;letter-spacing:1px;text-transform:uppercase}
+</style>
+</head>
+<body>
+<header class="pp-header" role="banner">
+  <a class="pp-logo" href="/" aria-label="Return to The Jesus Barn homepage"><img src="/images/The-Jesus-Barn-Logo.png" alt="The Jesus Barn"></a>
+  <p class="pp-eyebrow">The Jesus Barn app</p>
+  <h1 class="pp-title">Delete your account or data</h1>
+  <p class="pp-updated">The Jesus Barn app is published by Treetop Business Solutions, LLC for The Jesus Barn, Piedmont, Oklahoma.</p>
+</header>
+
+<main id="main-content" class="da-wrap">
+
+  <section class="pp-section" id="account">
+    <h2 class="pp-section-title">Delete your account in the app</h2>
+    <p class="pp-text">You can delete your Jesus Barn account yourself at any time. It takes effect right away.</p>
+    <ol class="da-steps">
+      <li>Open The Jesus Barn app and sign in.</li>
+      <li>On the Home screen, tap your initial in the top-right corner to open <b>Your profile</b>.</li>
+      <li>Scroll to the bottom and tap <b>Delete my account</b>.</li>
+      <li>Tap again to confirm. You're signed out and your account is gone.</li>
+    </ol>
+    <p class="pp-text">Don't have the app anymore, or can't sign in? Use the <a class="pp-link" href="#request">request form below</a> and we'll delete it for you within 30 days.</p>
+  </section>
+
+  <section class="pp-section" id="what">
+    <h2 class="pp-section-title">What is deleted and what is kept</h2>
+    <table class="da-table">
+      <thead><tr><th>Information</th><th>When you delete your account</th></tr></thead>
+      <tbody>
+        <tr><td>Sign-in and profile (name, email, town, phone)</td><td>Deleted immediately</td></tr>
+        <tr><td>Gathering RSVPs, serve-shift signups, prayer taps, blocked people, notification settings</td><td>Deleted immediately</td></tr>
+        <tr><td>Community Wall posts and prayer requests you wrote</td><td>Unlinked from your account but stay visible under the name you posted with, unless you ask us to remove them (choose that in the form)</td></tr>
+        <tr><td>"I can help" offers, meal-train signups and volunteer forms</td><td>Unlinked from your account; kept by our team to coordinate help, and deleted on request</td></tr>
+        <tr><td>Reports you made about posts</td><td>Kept without your name, so our team can keep the wall safe</td></tr>
+        <tr><td>Donation receipts (website)</td><td>Kept by Stripe and us as tax law requires</td></tr>
+      </tbody>
+    </table>
+    <p class="pp-text">Backups of our database are kept for up to 30 days, after which deleted information is gone from them too.</p>
+  </section>
+
+  <section class="pp-section" id="data">
+    <h2 class="pp-section-title">Delete some of your data, keep your account</h2>
+    <p class="pp-text">You don't have to delete your account to remove information:</p>
+    <ul class="pp-list">
+      <li>Change or clear your town and phone number in <b>Your profile</b>, then tap Save.</li>
+      <li>Cancel an RSVP or serve-shift signup from the gathering or shift itself.</li>
+      <li>Ask us to remove any Community Wall post, prayer request, need or volunteer form with the form below. Choose "Delete some of my data" and tell us what to remove.</li>
+    </ul>
+  </section>
+
+  <section class="pp-section" id="request">
+    <h2 class="pp-section-title">Request form</h2>
+    <p class="pp-text">We reply by email and finish within 30 days. You can also email <a class="pp-link" href="mailto:hello@thejesusbarn.org">hello@thejesusbarn.org</a>.</p>
+    <form class="da-form" id="daForm" novalidate>
+      <div class="da-field"><label for="daName">Your name</label><input id="daName" name="name" maxlength="80" autocomplete="name" required></div>
+      <div class="da-field"><label for="daEmail">Email you use with the app</label><input id="daEmail" name="email" type="email" maxlength="120" autocomplete="email" required></div>
+      <div class="da-field">
+        <label>What would you like?</label>
+        <label class="da-radio"><input type="radio" name="scope" value="account" checked> Delete my whole account and its data</label>
+        <label class="da-radio"><input type="radio" name="scope" value="account+posts"> Delete my account and also remove my wall posts and prayer requests</label>
+        <label class="da-radio"><input type="radio" name="scope" value="data"> Delete some of my data, keep my account</label>
+      </div>
+      <div class="da-field"><label for="daDetails">Anything we should know (optional)</label><textarea id="daDetails" name="details" rows="3" maxlength="1000" placeholder="For example, which posts or forms to remove"></textarea></div>
+      <div class="da-hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <button class="da-btn" type="submit" id="daBtn">Send request</button>
+      <div class="da-status" id="daStatus" role="status"></div>
+    </form>
+  </section>
+
+</main>
+
+<footer class="pp-footer" role="contentinfo">
+  <ul class="pp-footer-links">
+    <li><a href="/">Home</a></li>
+    <li><a href="/volunteer">Volunteer</a></li>
+    <li><a href="/wall">Community Wall</a></li>
+    <li><a href="/needs">BLESSing Fund</a></li>
+    <li><a href="/give">Give</a></li>
+    <li><a href="/privacy-policy.html">Privacy Policy</a></li>
+    <li><a href="/delete-account">Delete Account</a></li>
+  </ul>
+  <p class="pp-footer-copy">© 2026 The Jesus Barn · Piedmont, Oklahoma · <a href="mailto:hello@thejesusbarn.org" style="color:inherit">hello@thejesusbarn.org</a></p>
+</footer>
+<script src="/site.js"></script>
+<script>
+document.getElementById('daForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, st = document.getElementById('daStatus'), btn = document.getElementById('daBtn');
+  const name = f.name.value.trim(), email = f.email.value.trim();
+  st.className = 'da-status';
+  if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { st.className = 'da-status err'; st.textContent = 'Please add your name and a valid email.'; return; }
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    const r = await fetch('/api/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ form: 'deletion', name, email, scope: f.scope.value, details: f.details.value.trim(), website: f.website.value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.error) throw new Error(d.error || 'Something went wrong.');
+    f.reset(); st.className = 'da-status ok'; st.textContent = "Thank you. We've received your request and will email you when it's done.";
+  } catch (err) { st.className = 'da-status err'; st.textContent = err.message + ' You can also email hello@thejesusbarn.org.'; }
+  finally { btn.disabled = false; btn.textContent = 'Send request'; }
+});
+</script>
+</body>
+</html>

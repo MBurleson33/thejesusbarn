@@ -308,7 +308,7 @@
     <img src="images/The-Jesus-Barn-Logo.png" alt="The Jesus Barn">
   </a>
   <h1 class="pp-title">Privacy Policy</h1>
-  <p class="pp-updated">Last updated: May 2026</p>
+  <p class="pp-updated">Last updated: December 2026</p>
 </header>
 
 <main id="main-content">
@@ -320,6 +320,7 @@
     <ul>
       <li><a href="#overview">Overview</a></li>
       <li><a href="#what-we-collect">What We Collect</a></li>
+      <li><a href="#app">The Barn App</a></li>
       <li><a href="#how-we-use">How We Use It</a></li>
       <li><a href="#how-we-store">How We Store It</a></li>
       <li><a href="#third-parties">Third Parties</a></li>
@@ -374,6 +375,33 @@
       <p class="pp-text">We do not collect sensitive personal information such as government ID numbers, financial account details, health information, or precise geolocation data.</p>
     </section>
 
+    <!-- THE BARN APP -->
+    <section class="pp-section" id="app" aria-labelledby="app-title">
+      <h2 class="pp-section-title" id="app-title">The Jesus Barn App</h2>
+      <p class="pp-text">The Jesus Barn app for iPhone and Android (and its web version at app.thejesusbarn.org) is published by Treetop Business Solutions, LLC on behalf of The Jesus Barn. This section covers what the app collects.</p>
+      <h3 class="pp-section-sub">Your account</h3>
+      <ul class="pp-list">
+        <li>Your email address, used to sign you in with a one-time code</li>
+        <li>If you choose Sign in with Google or Sign in with Apple: the name and email address that service shares with us (Apple lets you hide your email)</li>
+        <li>Your first name, last initial and town, which you can change any time in Your profile. Only your first name and last initial are shown to others</li>
+        <li>Your phone number, only if you add it. Only our team can see it</li>
+      </ul>
+      <h3 class="pp-section-sub">What you do in the app</h3>
+      <ul class="pp-list">
+        <li>Community Wall posts and prayer requests you write. These are reviewed before anyone else sees them</li>
+        <li>Gathering RSVPs, serve-shift and meal-train signups, "I can help" offers, and prayers you tap</li>
+        <li>Reports you make about posts, and people you choose to block</li>
+      </ul>
+      <h3 class="pp-section-sub">Notifications</h3>
+      <p class="pp-text">If you turn on notifications, your phone receives a notification identifier from Google Firebase Cloud Messaging and Apple Push Notification service so we can send you the kinds of updates you picked (new gatherings, neighbors in need, Barn news). We don't use it for anything else, and you can turn notifications off in the app or in your phone's settings.</p>
+      <h3 class="pp-section-sub">What we don't do</h3>
+      <p class="pp-text">The app has no ads, no tracking or analytics SDKs, and doesn't collect your location, contacts or photos. We never sell your information.</p>
+      <h3 class="pp-section-sub">Where it's stored</h3>
+      <p class="pp-text">App data is stored with Supabase, our database provider, in the United States, protected by encryption in transit and access rules so members only see what they should.</p>
+      <h3 class="pp-section-sub">Deleting your account</h3>
+      <p class="pp-text">Delete your account any time in the app under Your profile → Delete my account, or ask us to delete it or any of your data at <a class="pp-link" href="/delete-account">thejesusbarn.org/delete-account</a>. That page explains exactly what is deleted and what is kept.</p>
+    </section>
+
     <!-- HOW WE USE IT -->
     <section class="pp-section" id="how-we-use" aria-labelledby="use-title">
       <h2 class="pp-section-title" id="use-title">How We Use Your Information</h2>
@@ -391,20 +419,26 @@
     <!-- HOW WE STORE IT -->
     <section class="pp-section" id="how-we-store" aria-labelledby="store-title">
       <h2 class="pp-section-title" id="store-title">How We Store Your Information</h2>
-      <p class="pp-text">Form submissions from our website are stored in a private Google Sheets spreadsheet accessible only to authorized members of The Jesus Barn team. This spreadsheet is hosted on Google's servers and protected by Google Workspace security standards.</p>
+      <p class="pp-text">Form submissions from our website and information from the Barn app are stored in a private Supabase database in the United States, accessible only to authorized members of The Jesus Barn team. Data is encrypted in transit, and access rules keep private details (like phone numbers and BLESSing Fund situations) visible only to our team.</p>
       <p class="pp-text">We retain your information for as long as it is relevant to your involvement with The Jesus Barn. If you would like your information removed, please contact us and we will delete it promptly.</p>
       <div class="pp-highlight">
-        <p>We do not use a traditional database or server to store your personal information. All form data is stored in a private Google Sheet that is not publicly accessible.</p>
+        <p>We keep only what we need to serve you and remove information on request. Public parts of the site and app show only what you chose to share, after our team reviews it.</p>
       </div>
     </section>
 
     <!-- THIRD PARTIES -->
     <section class="pp-section" id="third-parties" aria-labelledby="third-title">
       <h2 class="pp-section-title" id="third-title">Third-Party Services</h2>
-      <p class="pp-text">Our website uses the following third-party services. Each has its own privacy policy governing how they handle data:</p>
+      <p class="pp-text">Our website and app use the following third-party services. Each has its own privacy policy governing how they handle data:</p>
 
-      <h3 class="pp-section-sub">Google Sheets &amp; Google Apps Script</h3>
-      <p class="pp-text">We use Google Sheets to store form submissions and Google Apps Script to process them. Data is transmitted securely via HTTPS. Google's privacy policy is available at <a class="pp-link" href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">policies.google.com/privacy</a>.</p>
+      <h3 class="pp-section-sub">Supabase (Database)</h3>
+      <p class="pp-text">Website forms and the Barn app store their information with Supabase. Data is transmitted securely via HTTPS. Supabase's privacy policy is available at <a class="pp-link" href="https://supabase.com/privacy" target="_blank" rel="noopener">supabase.com/privacy</a>.</p>
+
+      <h3 class="pp-section-sub">Google Firebase Cloud Messaging and Apple Push Notification service</h3>
+      <p class="pp-text">If you turn on notifications in the Barn app, these services deliver them to your phone. Google's privacy policy is at <a class="pp-link" href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a> and Apple's at <a class="pp-link" href="https://www.apple.com/legal/privacy/" target="_blank" rel="noopener">apple.com/legal/privacy</a>.</p>
+
+      <h3 class="pp-section-sub">Google Workspace (Email)</h3>
+      <p class="pp-text">Sign-in codes and notices to our team are sent through our Google Workspace email account (hello@thejesusbarn.org).</p>
 
       <h3 class="pp-section-sub">Google Analytics</h3>
       <p class="pp-text">We use Google Analytics to understand how visitors use our website. Google Analytics collects anonymized data about page views, time on site, and general geographic location. It does not collect your name or contact information. You can opt out of Google Analytics tracking by installing the <a class="pp-link" href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener noreferrer">Google Analytics Opt-out Browser Add-on</a>. Google's privacy policy is available at <a class="pp-link" href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">policies.google.com/privacy</a>.</p>
@@ -496,7 +530,18 @@
 </main>
 
 <!-- FOOTER -->
-<div id="jb-footer"></div>
+<footer class="pp-footer" role="contentinfo">
+  <ul class="pp-footer-links">
+    <li><a href="/">Home</a></li>
+    <li><a href="/volunteer">Volunteer</a></li>
+    <li><a href="/wall">Community Wall</a></li>
+    <li><a href="/needs">BLESSing Fund</a></li>
+    <li><a href="/give">Give</a></li>
+    <li><a href="/privacy-policy.html">Privacy Policy</a></li>
+    <li><a href="/delete-account">Delete Account</a></li>
+  </ul>
+  <p class="pp-footer-copy">© 2026 The Jesus Barn · Piedmont, Oklahoma · <a href="mailto:hello@thejesusbarn.org" style="color:inherit">hello@thejesusbarn.org</a></p>
+</footer>
 
 <script src="/site.js"></script>
 </body>
